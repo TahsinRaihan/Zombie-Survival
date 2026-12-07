@@ -4,6 +4,9 @@ A fast-paced 3D zombie survival game built with Python, PyOpenGL, and GLUT. Figh
 
 ---
 
+### [▶ Play Live in Browser (PC & Mobile)](https://tahsinraihan.github.io/Zombie-Survival/)
+
+
 ## Game Controls
 
 ### Movement and Actions
