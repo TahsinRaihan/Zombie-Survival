@@ -443,36 +443,37 @@
       });
 
       // Multi-part Weapon connected to chest & hands
+      // Multi-part Weapon held out in front by both hands (outside the chest)
       const gunGroup = new THREE.Group();
       const bodyMat = new THREE.MeshLambertMaterial({ color: 0x37474f });
       const barrelMat = new THREE.MeshLambertMaterial({ color: 0x90a4ae });
 
-      const receiver = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.5, 16), bodyMat);
-      receiver.position.set(0, 42, 12);
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.5, 14), bodyMat);
+      receiver.position.set(-2, 41, 18);
       gunGroup.add(receiver);
 
       const grip = new THREE.Mesh(new THREE.BoxGeometry(2.4, 5, 3), bodyMat);
-      grip.position.set(0, 38.5, 8);
+      grip.position.set(-2, 37.5, 14);
       grip.rotation.x = -0.25;
       gunGroup.add(grip);
 
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 18, 12), barrelMat);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 16, 12), barrelMat);
       barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(0, 42.8, 27);
+      barrel.position.set(-2, 41.8, 32);
       gunGroup.add(barrel);
 
       playerGroup.add(gunGroup);
 
-      // Left & Right Arms angled inward to hold the weapon
-      const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.4, 17, 12), skinMat);
-      leftArm.position.set(-7.5, 42.5, 10);
-      leftArm.rotation.set(Math.PI / 2 - 0.1, 0, -0.42);
-      playerGroup.add(leftArm);
-
-      const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.4, 14, 12), skinMat);
-      rightArm.position.set(7.5, 41.5, 8);
-      rightArm.rotation.set(Math.PI / 2 - 0.15, 0, 0.55);
+      // Arms reaching forward to grip the trigger & barrel
+      const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.4, 13, 12), skinMat);
+      rightArm.position.set(-7.5, 41, 11);
+      rightArm.rotation.set(Math.PI / 2 - 0.1, 0, -0.45);
       playerGroup.add(rightArm);
+
+      const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.4, 19, 12), skinMat);
+      leftArm.position.set(5.5, 41.5, 14);
+      leftArm.rotation.set(Math.PI / 2 - 0.08, 0, 0.52);
+      playerGroup.add(leftArm);
 
       scene.add(playerGroup);
     }
