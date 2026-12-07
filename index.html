@@ -2,47 +2,57 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Zombie Survival 3D</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
-    body { overflow: hidden; background: #0d0d33; font-family: Arial, Helvetica, sans-serif; }
-    canvas { display: block; }
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d0d33;
+      font-family: Arial, Helvetica, sans-serif;
+      touch-action: none;
+    }
+    canvas { display: block; touch-action: none; }
 
+    /* HUD */
     #hud {
       position: fixed;
-      top: 12px;
-      left: 12px;
+      top: 10px;
+      left: 10px;
       color: #fff;
       pointer-events: none;
       text-shadow: 1px 1px 2px #000;
+      z-index: 10;
     }
-    .bar-row { display: flex; align-items: center; margin-bottom: 8px; }
+    .bar-row { display: flex; align-items: center; margin-bottom: 6px; }
     .bar-box {
-      width: 240px;
-      height: 20px;
+      width: min(220px, 40vw);
+      height: 18px;
       border: 1.5px solid #fff;
       background: rgba(0, 0, 0, 0.45);
-      margin-right: 10px;
+      margin-right: 8px;
     }
     .bar-fill { height: 100%; transition: width 0.15s ease; }
     #health-fill { width: 100%; background: #00ff00; }
     #wave-fill { width: 10%; background: #4d4dff; }
-    #health-label { font-weight: bold; color: #00ff00; }
-    #wave-label { font-weight: bold; color: #6666ff; }
+    #health-label { font-weight: bold; color: #00ff00; font-size: 14px; }
+    #wave-label { font-weight: bold; color: #6666ff; font-size: 14px; }
 
-    #stats { font-size: 16px; margin-top: 6px; display: flex; gap: 24px; }
-    #shield-status { margin-top: 6px; color: #d580ff; font-weight: bold; }
+    #stats { font-size: 14px; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 14px; }
+    #shield-status { margin-top: 4px; color: #d580ff; font-weight: bold; font-size: 14px; }
 
     #cheat-indicator {
       position: fixed;
-      top: 12px;
-      right: 14px;
+      top: 10px;
+      right: 12px;
       color: #fff;
       font-weight: bold;
-      font-size: 16px;
+      font-size: 14px;
       display: none;
       text-shadow: 1px 1px 2px #000;
+      z-index: 10;
     }
 
     #controls-help {
@@ -55,6 +65,7 @@
       padding: 8px 12px;
       border-radius: 6px;
       pointer-events: none;
+      z-index: 10;
     }
 
     #notification {
@@ -62,11 +73,14 @@
       top: 28%;
       left: 50%;
       transform: translate(-50%, -50%);
-      font-size: 28px;
+      font-size: clamp(20px, 5vw, 28px);
       font-weight: bold;
       font-family: "Times New Roman", serif;
       text-shadow: 2px 2px 4px #000;
       pointer-events: none;
+      text-align: center;
+      width: 90%;
+      z-index: 15;
     }
 
     #center-overlay {
@@ -74,15 +88,103 @@
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      font-size: 26px;
+      font-size: clamp(20px, 5vw, 26px);
       font-weight: bold;
       color: #fff;
-      background: rgba(0, 0, 0, 0.65);
-      padding: 18px 28px;
-      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.78);
+      padding: 18px 26px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
       display: none;
       text-align: center;
+      z-index: 25;
+      cursor: pointer;
     }
+
+    /* Mobile Touch Controls (auto-shown on phones/tablets, hidden on PC) */
+    #mobile-controls {
+      display: none;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    @media (pointer: coarse), (max-width: 900px) {
+      #mobile-controls { display: block; }
+      #controls-help { display: none; }
+    }
+
+    #joystick-zone {
+      position: fixed;
+      bottom: 24px;
+      left: 24px;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14);
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #joystick-knob {
+      position: absolute;
+      width: 54px;
+      height: 54px;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+    }
+
+    #fire-btn {
+      position: fixed;
+      bottom: 28px;
+      right: 26px;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: rgba(235, 45, 45, 0.68);
+      border: 3px solid rgba(255, 255, 255, 0.75);
+      color: #fff;
+      font-weight: bold;
+      font-size: 18px;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      touch-action: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    #fire-btn:active { background: rgba(255, 80, 80, 0.92); transform: scale(0.95); }
+
+    #mobile-top-actions {
+      position: fixed;
+      top: 42px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .mob-pill-btn {
+      background: rgba(0, 0, 0, 0.58);
+      color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.5);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: bold;
+      text-align: center;
+      touch-action: none;
+    }
+    .mob-pill-btn:active { background: rgba(255, 255, 255, 0.25); }
   </style>
 </head>
 <body>
@@ -113,6 +215,19 @@
     <b>C</b>: Cheat &nbsp;|&nbsp; <b>P</b>: Pause &nbsp;|&nbsp; <b>R</b>: Restart
   </div>
 
+  <!-- Mobile Virtual Controller -->
+  <div id="mobile-controls">
+    <div id="joystick-zone">
+      <div id="joystick-knob"></div>
+    </div>
+    <div id="mobile-top-actions">
+      <button id="btn-view" class="mob-pill-btn">View: 3rd</button>
+      <button id="btn-cheat" class="mob-pill-btn">Cheat: OFF</button>
+      <button id="btn-pause" class="mob-pill-btn">Pause</button>
+    </div>
+    <button id="fire-btn">FIRE</button>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script>
     // --- Constants matching Zombie Survival.py ---
@@ -134,10 +249,10 @@
     let gamePaused = false;
     let gameOver = false;
     let cheatMode = false;
-    let followCamera = false; // false = 3rd person, true = 1st person
+    let followCamera = false;
 
     let playerPos = new THREE.Vector3(0, 0, 0);
-    let playerAngle = 0; // degrees
+    let playerAngle = 0;
     const playerHeight = 12;
     let cameraAngle = 0;
     let cameraHeight = 200;
@@ -146,6 +261,14 @@
     let shieldTimer = 0;
     let weaponPowerLevel = 0;
     let notificationTimer = 0;
+
+    // Touch state
+    let joyForward = 0;
+    let joyTurn = 0;
+    let joyTouchId = null;
+    let camTouchId = null;
+    let lastCamTouchX = 0;
+    let lastCamTouchY = 0;
 
     const keys = {};
     const bullets = [];
@@ -161,10 +284,10 @@
 
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 2000);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     document.body.appendChild(renderer.domElement);
 
-    // Lighting
     const ambientLight = new THREE.AmbientLight(0x404055, 1.1);
     scene.add(ambientLight);
     const dirLight = new THREE.DirectionalLight(0xddeeff, 0.9);
@@ -281,7 +404,6 @@
       scene.add(playerGroup);
     }
 
-    // First-person gun barrel attached to camera
     const fpBarrel = new THREE.Mesh(
       new THREE.CylinderGeometry(1.2, 1.6, 26, 16),
       new THREE.MeshLambertMaterial({ color: 0x555555 })
@@ -490,6 +612,12 @@
       notificationTimer = 180;
     }
 
+    function syncMobileLabels() {
+      document.getElementById("btn-view").textContent = followCamera ? "View: 1st" : "View: 3rd";
+      document.getElementById("btn-cheat").textContent = cheatMode ? "Cheat: ON" : "Cheat: OFF";
+      document.getElementById("btn-pause").textContent = gamePaused ? "Resume" : "Pause";
+    }
+
     function updateHUD() {
       const fracH = Math.max(0, playerHealth / MAX_HEALTH);
       const hColor = fracH > 0.66 ? "#00ff00" : fracH > 0.33 ? "#ffff00" : "#ff3333";
@@ -515,7 +643,7 @@
       if (gameOver) {
         overlay.style.display = "block";
         overlay.style.color = "#ff4444";
-        overlay.textContent = "GAME OVER - Press R to Restart";
+        overlay.textContent = "GAME OVER — Tap or Press R to Restart";
       } else if (gamePaused) {
         overlay.style.display = "block";
         overlay.style.color = "#ffffff";
@@ -565,6 +693,24 @@
       }
     }
 
+    function toggleView() {
+      if (gamePaused || gameOver) return;
+      followCamera = !followCamera;
+      syncMobileLabels();
+    }
+
+    function toggleCheat() {
+      if (gamePaused || gameOver) return;
+      cheatMode = !cheatMode;
+      syncMobileLabels();
+    }
+
+    function togglePause() {
+      if (gameOver) return;
+      gamePaused = !gamePaused;
+      syncMobileLabels();
+    }
+
     function resetGame() {
       playerPos.set(0, 0, 0);
       playerAngle = 0;
@@ -596,19 +742,20 @@
       weaponPowerLevel = 0;
       notifEl.textContent = "";
       notificationTimer = 0;
+      syncMobileLabels();
     }
 
-    // --- Input Listeners ---
+    // --- Desktop Input Listeners ---
     window.addEventListener("keydown", e => {
       const k = e.key.toLowerCase();
       keys[k] = true;
 
       if (gameOver && k === "r") { resetGame(); return; }
-      if (k === "p") { gamePaused = !gamePaused; return; }
+      if (k === "p") { togglePause(); return; }
       if (gamePaused) return;
 
-      if (k === "c") cheatMode = !cheatMode;
-      if (k === "v") followCamera = !followCamera;
+      if (k === "c") toggleCheat();
+      if (k === "v") toggleView();
     });
 
     window.addEventListener("keyup", e => {
@@ -616,12 +763,140 @@
     });
 
     window.addEventListener("mousedown", e => {
+      if (e.target !== renderer.domElement) return;
       if (gamePaused || gameOver) return;
       if (e.button === 0) fireBullet();
-      if (e.button === 2) followCamera = !followCamera;
+      if (e.button === 2) toggleView();
     });
 
     window.addEventListener("contextmenu", e => e.preventDefault());
+
+    // --- Mobile Touch Listeners ---
+    const joystickZone = document.getElementById("joystick-zone");
+    const joystickKnob = document.getElementById("joystick-knob");
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joystickZone.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const maxRadius = rect.width * 0.38;
+
+      let dx = clientX - centerX;
+      let dy = clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+
+      joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joyTurn = dx / maxRadius;
+      joyForward = -dy / maxRadius;
+    }
+
+    function resetJoystick() {
+      joyTouchId = null;
+      joyForward = 0;
+      joyTurn = 0;
+      joystickKnob.style.transform = "translate(-50%, -50%)";
+    }
+
+    joystickZone.addEventListener("touchstart", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (joyTouchId !== null) return;
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      updateJoystick(t.clientX, t.clientY);
+    }, { passive: false });
+
+    joystickZone.addEventListener("touchmove", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          updateJoystick(t.clientX, t.clientY);
+        }
+      }
+    }, { passive: false });
+
+    joystickZone.addEventListener("touchend", e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) resetJoystick();
+      }
+    });
+    joystickZone.addEventListener("touchcancel", resetJoystick);
+
+    // Fire & Action Buttons
+    const fireBtn = document.getElementById("fire-btn");
+    fireBtn.addEventListener("touchstart", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      fireBullet();
+    }, { passive: false });
+
+    document.getElementById("btn-view").addEventListener("touchstart", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleView();
+    }, { passive: false });
+
+    document.getElementById("btn-cheat").addEventListener("touchstart", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleCheat();
+    }, { passive: false });
+
+    document.getElementById("btn-pause").addEventListener("touchstart", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      togglePause();
+    }, { passive: false });
+
+    // Tap overlay to restart on Game Over (or unpause)
+    const centerOverlay = document.getElementById("center-overlay");
+    centerOverlay.addEventListener("touchstart", e => {
+      e.preventDefault();
+      if (gameOver) resetGame();
+      else if (gamePaused) togglePause();
+    }, { passive: false });
+    centerOverlay.addEventListener("click", () => {
+      if (gameOver) resetGame();
+      else if (gamePaused) togglePause();
+    });
+
+    // Touch-drag on open canvas to orbit/zoom third-person camera
+    renderer.domElement.addEventListener("touchstart", e => {
+      e.preventDefault();
+      if (camTouchId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        camTouchId = t.identifier;
+        lastCamTouchX = t.clientX;
+        lastCamTouchY = t.clientY;
+      }
+    }, { passive: false });
+
+    renderer.domElement.addEventListener("touchmove", e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === camTouchId) {
+          const dx = t.clientX - lastCamTouchX;
+          const dy = t.clientY - lastCamTouchY;
+          cameraAngle -= dx * 0.4;
+          cameraHeight = Math.min(Math.max(cameraHeight + dy * 0.8, 50), 800);
+          lastCamTouchX = t.clientX;
+          lastCamTouchY = t.clientY;
+        }
+      }
+    }, { passive: false });
+
+    renderer.domElement.addEventListener("touchend", e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === camTouchId) camTouchId = null;
+      }
+    });
+    renderer.domElement.addEventListener("touchcancel", () => { camTouchId = null; });
 
     window.addEventListener("resize", () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -642,13 +917,27 @@
       lastTime = now;
 
       if (!gamePaused && !gameOver) {
-        // Movement & Camera controls
         const step = 3.2 * dtScale;
         const rad = THREE.MathUtils.degToRad(playerAngle);
-        if (keys["w"]) movePlayer(step * Math.sin(rad), step * Math.cos(rad));
-        if (keys["s"]) movePlayer(-step * Math.sin(rad), -step * Math.cos(rad));
-        if (keys["a"]) playerAngle += 2.5 * dtScale;
-        if (keys["d"]) playerAngle -= 2.5 * dtScale;
+
+        // Combine keyboard + virtual joystick movement
+        let moveAxis = 0;
+        if (keys["w"]) moveAxis += 1;
+        if (keys["s"]) moveAxis -= 1;
+        if (Math.abs(joyForward) > 0.1) moveAxis += joyForward;
+        moveAxis = Math.max(-1, Math.min(1, moveAxis));
+        if (moveAxis !== 0) {
+          movePlayer(step * moveAxis * Math.sin(rad), step * moveAxis * Math.cos(rad));
+        }
+
+        let turnAxis = 0;
+        if (keys["a"]) turnAxis += 1;
+        if (keys["d"]) turnAxis -= 1;
+        if (Math.abs(joyTurn) > 0.1) turnAxis -= joyTurn;
+        turnAxis = Math.max(-1, Math.min(1, turnAxis));
+        if (turnAxis !== 0) {
+          playerAngle += 2.5 * turnAxis * dtScale;
+        }
 
         if (keys["arrowleft"]) cameraAngle -= 2.5 * dtScale;
         if (keys["arrowright"]) cameraAngle += 2.5 * dtScale;
@@ -804,13 +1093,11 @@
         }
       }
 
-      // Notification fade
       if (notificationTimer > 0) {
         notificationTimer -= dtScale;
         if (notificationTimer <= 0) notifEl.textContent = "";
       }
 
-      // Update player & camera transforms
       playerGroup.position.copy(playerPos);
       playerGroup.rotation.set(gameOver ? Math.PI / 2 : 0, THREE.MathUtils.degToRad(playerAngle), 0);
 
