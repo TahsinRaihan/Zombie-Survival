@@ -55,6 +55,20 @@
       z-index: 10;
     }
 
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 26px;
+      font-weight: bold;
+      pointer-events: none;
+      text-shadow: 0 0 4px #000;
+      display: none;
+      z-index: 12;
+    }
+
     #controls-help {
       position: fixed;
       bottom: 12px;
@@ -206,6 +220,7 @@
   </div>
 
   <div id="cheat-indicator">CHEAT MODE ON</div>
+  <div id="crosshair">+</div>
   <div id="notification"></div>
   <div id="center-overlay"></div>
 
@@ -281,6 +296,7 @@
     // --- Three.js Setup ---
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0d0d33);
+    scene.fog = new THREE.FogExp2(0x0d0d33, 0.00085);
 
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 2000);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -361,45 +377,102 @@
       }
     }
 
-    // --- Player Mesh ---
+    // --- Upgraded Player Mesh ---
     const playerGroup = new THREE.Group();
     function buildPlayer() {
-      const legMat = new THREE.MeshLambertMaterial({ color: 0x9900ff });
-      [-7, 7].forEach(lx => {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(6, 3, 25, 12), legMat);
-        leg.position.set(lx, 12.5, 0);
+      // Soft ground shadow disc
+      const shadowDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(15, 24),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 })
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = -0.8;
+      playerGroup.add(shadowDisc);
+
+      // Legs tucked cleanly inside torso width + boots
+      const legMat = new THREE.MeshLambertMaterial({ color: 0x7b1fa2 });
+      const bootMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+      [-5, 5].forEach(lx => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 3.2, 22, 12), legMat);
+        leg.position.set(lx, 11, 0);
         playerGroup.add(leg);
+
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(7, 4, 10), bootMat);
+        boot.position.set(lx, 2, 1.5);
+        playerGroup.add(boot);
       });
 
+      // Torso + belt
       const torso = new THREE.Mesh(
-        new THREE.BoxGeometry(20, 30, 10),
-        new THREE.MeshLambertMaterial({ color: 0x33cc33 })
+        new THREE.BoxGeometry(20, 28, 11),
+        new THREE.MeshLambertMaterial({ color: 0x2e7d32 })
       );
       torso.position.y = 35;
       playerGroup.add(torso);
 
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(10, 16, 16),
-        new THREE.MeshLambertMaterial({ color: 0x111111 })
+      const belt = new THREE.Mesh(
+        new THREE.BoxGeometry(20.6, 3, 11.6),
+        new THREE.MeshLambertMaterial({ color: 0x1b1b1b })
       );
+      belt.position.y = 22;
+      playerGroup.add(belt);
+
+      // Neck + Head + Hair + Eyes
+      const skinMat = new THREE.MeshLambertMaterial({ color: 0xe0ac69 });
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4, 5, 12), skinMat);
+      neck.position.y = 50.5;
+      playerGroup.add(neck);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(9, 18, 18), skinMat);
       head.position.y = 60;
       playerGroup.add(head);
 
-      const armMat = new THREE.MeshLambertMaterial({ color: 0xccb399 });
-      [-12, 12].forEach(ax => {
-        const arm = new THREE.Mesh(new THREE.CylinderGeometry(4, 2, 18, 12), armMat);
-        arm.rotation.x = Math.PI / 2;
-        arm.position.set(ax, 45, 9);
-        playerGroup.add(arm);
+      const hair = new THREE.Mesh(
+        new THREE.SphereGeometry(9.3, 18, 18, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        new THREE.MeshLambertMaterial({ color: 0x1a1a1a })
+      );
+      hair.position.set(0, 60.5, -0.5);
+      hair.rotation.x = -0.15;
+      playerGroup.add(hair);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+      [-3, 3].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 8), eyeMat);
+        eye.position.set(ex, 60.5, 8.3);
+        playerGroup.add(eye);
       });
 
-      const gun = new THREE.Mesh(
-        new THREE.CylinderGeometry(2, 3.5, 25, 12),
-        new THREE.MeshLambertMaterial({ color: 0xb3b3b3 })
-      );
-      gun.rotation.x = Math.PI / 2;
-      gun.position.set(0, 45, 24);
-      playerGroup.add(gun);
+      // Multi-part Weapon connected to chest & hands
+      const gunGroup = new THREE.Group();
+      const bodyMat = new THREE.MeshLambertMaterial({ color: 0x37474f });
+      const barrelMat = new THREE.MeshLambertMaterial({ color: 0x90a4ae });
+
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.5, 16), bodyMat);
+      receiver.position.set(0, 42, 12);
+      gunGroup.add(receiver);
+
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(2.4, 5, 3), bodyMat);
+      grip.position.set(0, 38.5, 8);
+      grip.rotation.x = -0.25;
+      gunGroup.add(grip);
+
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 18, 12), barrelMat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 42.8, 27);
+      gunGroup.add(barrel);
+
+      playerGroup.add(gunGroup);
+
+      // Left & Right Arms angled inward to hold the weapon
+      const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.4, 17, 12), skinMat);
+      leftArm.position.set(-7.5, 42.5, 10);
+      leftArm.rotation.set(Math.PI / 2 - 0.1, 0, -0.42);
+      playerGroup.add(leftArm);
+
+      const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.4, 14, 12), skinMat);
+      rightArm.position.set(7.5, 41.5, 8);
+      rightArm.rotation.set(Math.PI / 2 - 0.15, 0, 0.55);
+      playerGroup.add(rightArm);
 
       scene.add(playerGroup);
     }
@@ -638,6 +711,7 @@
       shieldEl.textContent = shieldActive && shieldTimer > 0 ? `Shield On (${Math.ceil(shieldTimer / 60)}s)` : "";
 
       document.getElementById("cheat-indicator").style.display = cheatMode ? "block" : "none";
+      document.getElementById("crosshair").style.display = (followCamera && !gameOver && !gamePaused) ? "block" : "none";
 
       const overlay = document.getElementById("center-overlay");
       if (gameOver) {
@@ -828,7 +902,6 @@
     });
     joystickZone.addEventListener("touchcancel", resetJoystick);
 
-    // Fire & Action Buttons
     const fireBtn = document.getElementById("fire-btn");
     fireBtn.addEventListener("touchstart", e => {
       e.preventDefault();
@@ -854,7 +927,6 @@
       togglePause();
     }, { passive: false });
 
-    // Tap overlay to restart on Game Over (or unpause)
     const centerOverlay = document.getElementById("center-overlay");
     centerOverlay.addEventListener("touchstart", e => {
       e.preventDefault();
@@ -866,7 +938,6 @@
       else if (gamePaused) togglePause();
     });
 
-    // Touch-drag on open canvas to orbit/zoom third-person camera
     renderer.domElement.addEventListener("touchstart", e => {
       e.preventDefault();
       if (camTouchId === null && e.changedTouches.length > 0) {
@@ -920,7 +991,6 @@
         const step = 3.2 * dtScale;
         const rad = THREE.MathUtils.degToRad(playerAngle);
 
-        // Combine keyboard + virtual joystick movement
         let moveAxis = 0;
         if (keys["w"]) moveAxis += 1;
         if (keys["s"]) moveAxis -= 1;
@@ -944,7 +1014,6 @@
         if (keys["arrowup"]) cameraHeight = Math.min(cameraHeight + 5 * dtScale, 800);
         if (keys["arrowdown"]) cameraHeight = Math.max(cameraHeight - 5 * dtScale, 50);
 
-        // Cheat mode auto-aim & auto-fire
         if (cheatMode) {
           let closest = null, minD = Infinity;
           for (const e of enemies) {
@@ -962,7 +1031,6 @@
           }
         }
 
-        // Bullets update
         for (let i = bullets.length - 1; i >= 0; i--) {
           const b = bullets[i];
           b.update(dtScale);
@@ -979,7 +1047,6 @@
           }
         }
 
-        // Pickups spawn & collect
         if (Math.random() < 0.005 * dtScale && healthPickups.length < 3) {
           healthPickups.push(spawnPickup(0xff66b2, "health"));
         }
@@ -1021,11 +1088,9 @@
           }
         }
 
-        // Maintain wave enemy count
         const maxEn = MAX_ENEMIES_BASE + (currentWave - 1) * 3;
         while (enemies.length < maxEn) enemies.push(new Enemy());
 
-        // Enemies update & collisions
         for (const e of enemies) {
           e.update(dtScale);
 
@@ -1062,7 +1127,6 @@
           }
         }
 
-        // Wave progression
         if (zombiesKilled >= waveProgressTracker + 5) {
           waveProgressTracker += 5;
           if (currentWave < 10) {
@@ -1078,7 +1142,6 @@
           if (shieldTimer <= 0) shieldActive = false;
         }
 
-        // Particles update
         for (let i = particles.length - 1; i >= 0; i--) {
           const p = particles[i];
           p.mesh.position.x += p.dx * dtScale;
