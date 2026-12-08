@@ -3,1195 +3,488 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Zombie Survival 3D</title>
+  <title>Zombie Survival 3D - Enhanced</title>
+  <link rel="icon" href="data:,">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #0d0d33;
-      font-family: Arial, Helvetica, sans-serif;
-      touch-action: none;
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0a0a2e; color: #fff;
+      font-family: 'Arial', sans-serif;
+      touch-action: manipulation;
     }
-    canvas { display: block; touch-action: none; }
+    #gameCanvas {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      display: block; touch-action: manipulation;
+      background: #0a0a2e;
+    }
 
-    /* HUD */
+    /* ---------- HUD ---------- */
     #hud {
-      position: fixed;
-      top: 10px;
-      left: 10px;
-      color: #fff;
-      pointer-events: none;
-      text-shadow: 1px 1px 2px #000;
-      z-index: 10;
-    }
-    .bar-row { display: flex; align-items: center; margin-bottom: 6px; }
-    .bar-box {
-      width: min(220px, 40vw);
-      height: 18px;
-      border: 1.5px solid #fff;
-      background: rgba(0, 0, 0, 0.45);
-      margin-right: 8px;
-    }
-    .bar-fill { height: 100%; transition: width 0.15s ease; }
-    #health-fill { width: 100%; background: #00ff00; }
-    #wave-fill { width: 10%; background: #4d4dff; }
-    #health-label { font-weight: bold; color: #00ff00; font-size: 14px; }
-    #wave-label { font-weight: bold; color: #6666ff; font-size: 14px; }
-
-    #stats { font-size: 14px; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 14px; }
-    #shield-status { margin-top: 4px; color: #d580ff; font-weight: bold; font-size: 14px; }
-
-    #cheat-indicator {
-      position: fixed;
-      top: 10px;
-      right: 12px;
-      color: #fff;
-      font-weight: bold;
+      position: fixed; top: 12px; left: 12px;
+      pointer-events: none; z-index: 10;
+      text-shadow: 1px 1px 3px #000;
       font-size: 14px;
-      display: none;
-      text-shadow: 1px 1px 2px #000;
-      z-index: 10;
+    }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .bar-row .label { min-width: 96px; font-weight: bold; font-size: 13px; letter-spacing: .5px; }
+    .bar-box {
+      width: min(220px, 38vw); height: 18px;
+      border: 1.5px solid #fff; background: rgba(0,0,0,.5);
+      border-radius: 3px; overflow: hidden;
+    }
+    .bar-fill { height: 100%; width: 100%; transition: width .15s ease, background .15s ease; }
+    #health-fill { background: #00e680; }
+    #wave-fill { background: #4d7dff; width: 10%; }
+    #health-label { color: #00e680; }
+    #wave-label { color: #7d9bff; }
+    #stats {
+      display: flex; flex-wrap: wrap; gap: 14px;
+      margin-top: 8px; font-size: 13px;
+    }
+    #stats b { color: #00e680; }
+    #weapon-value { color: #ffd166; font-weight: bold; }
+    #shield-status { margin-top: 6px; color: #c77dff; font-weight: bold; font-size: 13px; min-height: 16px; }
+    #mode-status { margin-top: 4px; color: #7ddfff; font-weight: bold; font-size: 13px; min-height: 16px; }
+    #auto-btn {
+      margin-top: 8px; pointer-events: auto; cursor: pointer;
+      padding: 7px 14px; border-radius: 6px; border: 1.5px solid #00e6a8;
+      background: rgba(0, 30, 25, .78); color: #00ffaa; font-weight: bold;
+      letter-spacing: 1px; font-size: 12px; text-shadow: none;
+    }
+    #auto-btn.active {
+      background: #00ffaa; color: #002b22;
+      box-shadow: 0 0 16px rgba(0, 255, 170, .75);
+    }
+    #cheat-indicator {
+      position: fixed; bottom: 64px; right: 16px;
+      color: #ff4d4d; font-weight: bold; font-size: 14px;
+      display: none; z-index: 10; text-shadow: 1px 1px 3px #000;
+    }
+
+    /* Threat radar: shows every zombie, boss, orb and obstacle at once. */
+    #radar-wrap {
+      position: fixed; right: 16px; bottom: 16px;
+      width: 158px; z-index: 15; pointer-events: none;
+      text-align: center;
+    }
+    #radar {
+      width: 158px; height: 158px; border-radius: 50%;
+      border: 2px solid rgba(0, 230, 128, .5);
+      background: rgba(2, 10, 12, .72);
+      box-shadow: 0 0 18px rgba(0, 230, 128, .28), inset 0 0 26px rgba(0, 230, 128, .1);
+      display: block;
+    }
+    #radar-wrap.auto #radar {
+      border-color: rgba(0, 255, 170, .95);
+      box-shadow: 0 0 28px rgba(0, 255, 170, .55), inset 0 0 30px rgba(0, 255, 170, .16);
+    }
+    #radar-label {
+      margin-top: 4px; font-size: 10px; letter-spacing: 2px;
+      color: #7dffc4; text-shadow: 1px 1px 2px #000; opacity: .85;
+    }
+
+    /* Red edge flash when the player actually takes damage. */
+    #damage-vignette {
+      position: fixed; inset: 0; z-index: 13; pointer-events: none;
+      opacity: 0; transition: opacity .4s ease-out;
+      background: radial-gradient(ellipse at center, rgba(255,0,0,0) 42%, rgba(255,0,0,.28) 68%, rgba(170,0,0,.72) 100%);
+    }
+    #damage-vignette.hit { opacity: 1; transition: opacity .04s ease-in; }
+
+    .damage-number.player-hit {
+      color: #ff4d4d; font-size: 26px;
+      text-shadow: 0 0 10px rgba(255,0,0,.9), 2px 2px 3px #000;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      #radar-wrap { width: 104px; right: 12px; bottom: 130px; }
+      #radar { width: 104px; height: 104px; }
+      #radar-label { display: none; }
     }
 
     #crosshair {
-      position: fixed;
-      top: 50%;
-      left: 50%;
+      position: fixed; top: 50%; left: 50%;
       transform: translate(-50%, -50%);
-      color: rgba(255, 255, 255, 0.85);
-      font-size: 26px;
-      font-weight: bold;
-      pointer-events: none;
-      text-shadow: 0 0 4px #000;
+      color: rgba(255,255,255,.92);
+      font-size: 30px; font-weight: bold;
+      pointer-events: none; z-index: 12;
+      text-shadow: 0 0 5px #000;
       display: none;
-      z-index: 12;
-    }
-
-    #controls-help {
-      position: fixed;
-      bottom: 12px;
-      left: 12px;
-      color: rgba(255, 255, 255, 0.8);
-      font-size: 13px;
-      background: rgba(0, 0, 0, 0.45);
-      padding: 8px 12px;
-      border-radius: 6px;
-      pointer-events: none;
-      z-index: 10;
     }
 
     #notification {
-      position: fixed;
-      top: 28%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      font-size: clamp(20px, 5vw, 28px);
-      font-weight: bold;
-      font-family: "Times New Roman", serif;
-      text-shadow: 2px 2px 4px #000;
-      pointer-events: none;
-      text-align: center;
-      width: 90%;
-      z-index: 15;
+      position: fixed; top: 22%; left: 50%;
+      transform: translateX(-50%);
+      font-size: clamp(18px, 3vw, 30px); font-weight: bold;
+      color: #ff3333; text-shadow: 2px 2px 6px #000;
+      pointer-events: none; z-index: 40;
+      text-align: center; white-space: nowrap;
     }
 
     #center-overlay {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      font-size: clamp(20px, 5vw, 26px);
-      font-weight: bold;
-      color: #fff;
-      background: rgba(0, 0, 0, 0.78);
-      padding: 18px 26px;
-      border-radius: 10px;
-      border: 1.5px solid rgba(255, 255, 255, 0.4);
-      display: none;
+      position: fixed; inset: 0;
+      display: none; align-items: center; justify-content: center;
+      flex-direction: column; gap: 4px;
+      text-align: center; font-size: clamp(22px, 5vw, 54px); font-weight: bold;
+      color: #fff; background: rgba(0,0,0,.45);
+      text-shadow: 3px 3px 10px #000;
+      z-index: 35; cursor: pointer; padding: 20px;
+    }
+    .overlay-actions { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; justify-content: center; }
+    .overlay-btn {
+      font-family: inherit; font-size: clamp(14px, 1.6vw, 18px); font-weight: bold;
+      padding: 10px 26px; border: none; border-radius: 6px;
+      background: #00e680; color: #001a10; cursor: pointer;
+      box-shadow: 0 3px 0 #007a44;
+    }
+    .overlay-btn:hover { background: #27ffa0; }
+    .overlay-btn.secondary { background: #2c3e50; color: #fff; box-shadow: 0 3px 0 #17202a; }
+    .overlay-btn.secondary:hover { background: #3b536b; }
+
+    #boss-health-bar {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      width: min(430px, 70vw); display: none; z-index: 20;
+      background: rgba(0,0,0,.78);
+      border: 2px solid #fff; border-radius: 4px; padding: 6px 10px;
+      text-align: center; pointer-events: none;
+    }
+    #boss-health-title { font-size: 13px; font-weight: bold; color: #ff6b6b; margin-bottom: 5px; letter-spacing: 1px; }
+    .boss-bar-bg { height: 12px; background: #3a0000; border-radius: 2px; overflow: hidden; }
+    #boss-health-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#ff3333,#ff8800); transition: width .1s linear; }
+
+    #controls-help {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      color: rgba(255,255,255,.8); font-size: 12px; text-align: center;
+      pointer-events: none; z-index: 10; text-shadow: 1px 1px 2px #000;
+      background: rgba(0,0,0,.35); padding: 6px 12px; border-radius: 6px;
+      max-width: 96vw;
+    }
+
+    /* ---------- Menus ---------- */
+    .menu-panel {
+      position: fixed; inset: 0;
+      display: none; overflow-y: auto;
+      background: rgba(4, 4, 20, .86);
+      padding: 24px; z-index: 30;
       text-align: center;
-      z-index: 25;
-      cursor: pointer;
+    }
+    .panel-inner { max-width: 920px; margin: 0 auto; padding-bottom: 30px; }
+    .menu-panel h1 { font-size: clamp(26px, 4vw, 42px); margin: 18px 0 8px; letter-spacing: 2px; text-shadow: 2px 2px 8px #000; }
+    .menu-panel h2 { font-size: 20px; margin: 18px 0 10px; color: #00e680; }
+    .menu-panel p { color: #aab; margin-bottom: 12px; }
+
+    .menu-btn {
+      display: block; width: min(260px, 80vw);
+      margin: 12px auto; padding: 12px 16px;
+      background: #00e680; color: #001a10;
+      border: none; border-radius: 6px;
+      font-size: 17px; font-weight: bold; cursor: pointer;
+      transition: transform .08s, background .15s;
+      box-shadow: 0 3px 0 #007a44;
+    }
+    .menu-btn:hover { background: #27ffa0; }
+    .menu-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #007a44; }
+    .menu-btn.secondary { background: #2c3e50; color: #fff; box-shadow: 0 3px 0 #17202a; }
+    .menu-btn.secondary:hover { background: #3b536b; }
+
+    .back-btn {
+      display: inline-block; margin: 18px auto 4px; padding: 10px 26px;
+      background: #2c3e50; color: #fff; border: none; border-radius: 6px;
+      font-size: 15px; cursor: pointer;
+    }
+    .back-btn:hover { background: #3b536b; }
+
+    /* Level select */
+    .level-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px; margin: 18px 0;
+    }
+    .level-card {
+      background: #1c2a3a; border: 1px solid #35506b; border-radius: 8px;
+      padding: 14px; cursor: pointer; transition: background .15s, transform .08s;
+    }
+    .level-card:hover { background: #2a4058; }
+    .level-card.locked { opacity: .45; cursor: not-allowed; }
+    .level-card .lvl-num { font-size: 20px; font-weight: bold; color: #00e680; }
+    .level-card .lvl-theme { font-size: 12px; color: #9bb; text-transform: capitalize; margin-top: 4px; }
+    .level-card .lvl-boss { font-size: 11px; color: #ff8f8f; margin-top: 4px; }
+
+    /* Settings */
+    .setting { max-width: 480px; margin: 14px auto; text-align: left; }
+    .setting label { display: block; margin-bottom: 6px; font-size: 14px; color: #cdd; }
+    .setting input[type=range] { width: 100%; accent-color: #00e680; }
+    .setting select {
+      width: 100%; padding: 8px; background: #17212b; color: #fff;
+      border: 1px solid #3b536b; border-radius: 4px;
+    }
+    .setting input[type=checkbox] { width: 18px; height: 18px; accent-color: #00e680; }
+
+    /* Shop */
+    .skin-section { margin: 20px 0; }
+    .skin-section h3 { font-size: 16px; color: #ffd166; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+    .skin-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+    .skin-option {
+      background: #17212b; border: 1px solid #2e4154; border-radius: 8px;
+      padding: 10px; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .skin-option:hover { border-color: #00e680; background: #1e2c3a; }
+    .skin-option.locked { opacity: .65; }
+    .skin-option.owned { border-color: #00e680; }
+    .skin-option.equipped { border-color: #ffd166; box-shadow: inset 0 0 0 1px #ffd166; }
+    .skin-option.equipped .price { color: #ffe08a; }
+    .skin-preview { height: 44px; border-radius: 5px; margin-bottom: 8px; background: #33475b; border: 2px dashed #557; }
+    .skin-name { font-size: 13px; font-weight: bold; text-transform: capitalize; }
+    .price { font-size: 12px; color: #ffd166; margin-top: 4px; }
+
+    /* Missions */
+    .missions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+    .mission-card {
+      background: #17212b; border: 1px solid #2e4154; border-radius: 8px;
+      padding: 12px; text-align: left; display: flex; flex-direction: column; gap: 8px;
+    }
+    .mission-card.completed { border-color: #00e680; opacity: .8; }
+    .mission-card .m-title { font-weight: bold; font-size: 14px; }
+    .mission-card .m-desc { font-size: 12px; color: #9bb; }
+    .mission-card .m-reward { font-size: 12px; color: #ffd166; }
+    .mission-card button {
+      margin-top: auto; padding: 7px 10px; border: none; border-radius: 5px;
+      background: #00e680; color: #001a10; font-weight: bold; cursor: pointer;
+    }
+    .mission-card button:disabled { background: #3a4a5a; color: #8a9aaa; cursor: default; }
+
+    /* Modes */
+    .mode-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
+    .mode-card {
+      background: #17212b; border: 1px solid #2e4154; border-radius: 8px;
+      padding: 16px; cursor: pointer; text-align: left; transition: border-color .15s, background .15s;
+    }
+    .mode-card:hover { border-color: #00e680; background: #1e2c3a; }
+    .mode-card .mode-name { font-weight: bold; font-size: 16px; color: #00e680; margin-bottom: 5px; }
+    .mode-card .mode-desc { font-size: 12px; color: #9bb; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #17212b; color: #fff; padding: 10px 16px;
+      border: 1px solid #00e680; border-radius: 6px;
+      font-size: 13px; font-weight: bold; z-index: 60;
+      box-shadow: 0 4px 16px rgba(0,0,0,.5);
     }
 
-    /* Mobile Touch Controls (auto-shown on phones/tablets, hidden on PC) */
-    #mobile-controls {
-      display: none;
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 20;
+    /* Colorblind assist */
+    body.colorblind-mode #gameCanvas {
+      filter: contrast(1.12) saturate(1.65) hue-rotate(-12deg);
+    }
+    body.colorblind-mode #health-fill { background: #00b7ff !important; }
+    body.colorblind-mode .price, body.colorblind-mode #weapon-value { color: #ffb3ff; }
+
+    /* Corner buttons */
+    .corner-btn {
+      position: fixed; top: 12px; z-index: 25;
+      background: rgba(20,30,45,.9); color: #fff;
+      border: 1px solid #3b536b; border-radius: 6px;
+      padding: 7px 10px; cursor: pointer; font-size: 12px; font-weight: bold;
+    }
+    .corner-btn:hover { border-color: #00e680; }
+    #audio-btn { right: 12px; }
+    #colorblind-btn { right: 78px; }
+
+    /* Damage numbers */
+    #damage-numbers { position: fixed; inset: 0; pointer-events: none; z-index: 14; overflow: hidden; }
+    .damage-number {
+      position: absolute; font-weight: bold; font-size: 18px;
+      color: #ffd166; text-shadow: 2px 2px 3px #000;
+      transform: translate(-50%, -50%); will-change: transform, opacity;
     }
 
-    @media (pointer: coarse), (max-width: 900px) {
+    /* Touch controls */
+    #mobile-controls { display: none; }
+    @media (hover: none) and (pointer: coarse) {
       #mobile-controls { display: block; }
       #controls-help { display: none; }
+      #joystick-zone {
+        position: fixed; left: 22px; bottom: 26px;
+        width: 120px; height: 120px; border-radius: 50%;
+        background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.25);
+        touch-action: none; z-index: 16;
+      }
+      #joystick-knob {
+        position: absolute; top: 50%; left: 50%;
+        width: 52px; height: 52px; border-radius: 50%;
+        background: rgba(0,230,128,.55); border: 2px solid rgba(255,255,255,.4);
+        transform: translate(-50%,-50%); pointer-events: none;
+      }
+      #fire-btn {
+        position: fixed; right: 26px; bottom: 34px;
+        width: 82px; height: 82px; border-radius: 50%;
+        background: rgba(255,51,51,.75); color: #fff; font-weight: bold;
+        border: 3px solid rgba(255,255,255,.4); font-size: 16px; z-index: 16;
+        touch-action: none;
+      }
+      #mobile-top-actions { position: fixed; top: 70px; right: 12px; display: flex; flex-direction: column; gap: 8px; z-index: 16; }
+      .mob-pill-btn { padding: 8px 12px; border-radius: 16px; border: none; background: rgba(20,30,45,.85); color: #fff; font-size: 12px; font-weight: bold; }
     }
-
-    #joystick-zone {
-      position: fixed;
-      bottom: 24px;
-      left: 24px;
-      width: 130px;
-      height: 130px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.14);
-      border: 2px solid rgba(255, 255, 255, 0.4);
-      pointer-events: auto;
-      touch-action: none;
-    }
-
-    #joystick-knob {
-      position: absolute;
-      width: 54px;
-      height: 54px;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.55);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-      pointer-events: none;
-    }
-
-    #fire-btn {
-      position: fixed;
-      bottom: 28px;
-      right: 26px;
-      width: 96px;
-      height: 96px;
-      border-radius: 50%;
-      background: rgba(235, 45, 45, 0.68);
-      border: 3px solid rgba(255, 255, 255, 0.75);
-      color: #fff;
-      font-weight: bold;
-      font-size: 18px;
-      letter-spacing: 1px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: auto;
-      touch-action: none;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    }
-    #fire-btn:active { background: rgba(255, 80, 80, 0.92); transform: scale(0.95); }
-
-    #mobile-top-actions {
-      position: fixed;
-      top: 42px;
-      right: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      pointer-events: auto;
-    }
-
-    .mob-pill-btn {
-      background: rgba(0, 0, 0, 0.58);
-      color: #fff;
-      border: 1.5px solid rgba(255, 255, 255, 0.5);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: bold;
-      text-align: center;
-      touch-action: none;
-    }
-    .mob-pill-btn:active { background: rgba(255, 255, 255, 0.25); }
   </style>
 </head>
 <body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
   <div id="hud">
     <div class="bar-row">
+      <span id="health-label" class="label">HEALTH 5/5</span>
       <div class="bar-box"><div id="health-fill" class="bar-fill"></div></div>
-      <span id="health-label">Health: 5/5</span>
     </div>
     <div class="bar-row">
+      <span id="wave-label" class="label">WAVE 1</span>
       <div class="bar-box"><div id="wave-fill" class="bar-fill"></div></div>
-      <span id="wave-label">Level: 1/10</span>
     </div>
     <div id="stats">
-      <span id="score-text">Score: 0</span>
-      <span id="weapon-text">Weapon Lv: 0</span>
-      <span id="misses-text">Misses left: 10/10</span>
+      <span>Level <b id="level-value">1</b></span>
+      <span>Kills <b id="kills-value">0</b></span>
+      <span>Coins <b id="coins-value">0</b></span>
+      <span>Score <b id="score-value">0</b></span>
+      <span id="weapon-value">Pistol Lv0</span>
     </div>
     <div id="shield-status"></div>
+    <div id="mode-status"></div>
+    <button id="auto-btn" title="Auto survival (O)">AUTO: OFF</button>
+    <div id="cheat-indicator">CHEAT MODE</div>
   </div>
 
-  <div id="cheat-indicator">CHEAT MODE ON</div>
-  <div id="crosshair">+</div>
+  <div id="crosshair">✦</div>
   <div id="notification"></div>
   <div id="center-overlay"></div>
+  <div id="boss-health-bar">
+    <div id="boss-health-title">BOSS</div>
+    <div class="boss-bar-bg"><div id="boss-health-bar-fill"></div></div>
+  </div>
+  <div id="damage-numbers"></div>
+  <div id="damage-vignette"></div>
+  <div id="radar-wrap"><canvas id="radar" width="158" height="158"></canvas><div id="radar-label">THREAT RADAR</div></div>
 
   <div id="controls-help">
-    <b>W/S</b>: Move &nbsp;|&nbsp; <b>A/D</b>: Turn &nbsp;|&nbsp; <b>Left Click</b>: Shoot &nbsp;|&nbsp;
-    <b>V / Right Click</b>: 1st/3rd Person &nbsp;|&nbsp; <b>Arrows</b>: Orbit/Zoom &nbsp;|&nbsp;
-    <b>C</b>: Cheat &nbsp;|&nbsp; <b>P</b>: Pause &nbsp;|&nbsp; <b>R</b>: Restart
+    <b>W/S</b> move &nbsp;|&nbsp; <b>A/D</b> turn &nbsp;|&nbsp; <b>Mouse / Space</b> fire &nbsp;|&nbsp;
+    <b>1-8</b> weapons &nbsp;|&nbsp; <b>O</b> auto &nbsp;|&nbsp; <b>V</b> view &nbsp;|&nbsp; <b>ESC</b> menu &nbsp;|&nbsp; <b>P</b> pause
+    <br><b>C</b> cheat &nbsp;|&nbsp; <b>R</b> retry after death
   </div>
 
-  <!-- Mobile Virtual Controller -->
+  <!-- Mobile controls -->
   <div id="mobile-controls">
-    <div id="joystick-zone">
-      <div id="joystick-knob"></div>
-    </div>
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
     <div id="mobile-top-actions">
       <button id="btn-view" class="mob-pill-btn">View: 3rd</button>
+      <button id="btn-auto" class="mob-pill-btn">Auto: OFF</button>
       <button id="btn-cheat" class="mob-pill-btn">Cheat: OFF</button>
       <button id="btn-pause" class="mob-pill-btn">Pause</button>
+      <button id="btn-menu" class="mob-pill-btn">Menu</button>
     </div>
     <button id="fire-btn">FIRE</button>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-  <script>
-    // --- Constants matching Zombie Survival.py ---
-    const MAX_ENEMIES_BASE = 5;
-    const MAX_MISSED_BULLETS = 10;
-    const BOUNDARY_SIZE = 1000;
-    const OBSTACLE_COUNT = 10;
-    const OBSTACLE_SIZE = 40;
-    const MAX_POWERUP_LIFETIME = 300;
-    const MAX_HEALTH = 5;
-
-    // --- Game State ---
-    let gameScore = 0;
-    let playerHealth = MAX_HEALTH;
-    let zombiesKilled = 0;
-    let currentWave = 1;
-    let bulletsMissed = 0;
-    let waveProgressTracker = 0;
-    let gamePaused = false;
-    let gameOver = false;
-    let cheatMode = false;
-    let followCamera = false;
-
-    let playerPos = new THREE.Vector3(0, 0, 0);
-    let playerAngle = 0;
-    const playerHeight = 12;
-    let cameraAngle = 0;
-    let cameraHeight = 200;
-
-    let shieldActive = false;
-    let shieldTimer = 0;
-    let weaponPowerLevel = 0;
-    let notificationTimer = 0;
-
-    // Touch state
-    let joyForward = 0;
-    let joyTurn = 0;
-    let joyTouchId = null;
-    let camTouchId = null;
-    let lastCamTouchX = 0;
-    let lastCamTouchY = 0;
-
-    const keys = {};
-    const bullets = [];
-    const enemies = [];
-    const healthPickups = [];
-    const powerUps = [];
-    const obstacles = [];
-    const particles = [];
-
-    // --- Three.js Setup ---
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0d0d33);
-    scene.fog = new THREE.FogExp2(0x0d0d33, 0.00085);
-
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 2000);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
-
-    const ambientLight = new THREE.AmbientLight(0x404055, 1.1);
-    scene.add(ambientLight);
-    const dirLight = new THREE.DirectionalLight(0xddeeff, 0.9);
-    dirLight.position.set(200, 300, 200);
-    scene.add(dirLight);
-
-    // --- Floor & Walls ---
-    function buildArena() {
-      const tileSize = BOUNDARY_SIZE / 20;
-      const half = BOUNDARY_SIZE / 2;
-      const tileGeo = new THREE.PlaneGeometry(tileSize, tileSize);
-      const darkMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
-      const greenMat = new THREE.MeshBasicMaterial({ color: 0x66cc66 });
-
-      for (let i = 0; i < 20; i++) {
-        for (let j = 0; j < 20; j++) {
-          const tile = new THREE.Mesh(tileGeo, (i + j) % 4 === 0 ? darkMat : greenMat);
-          tile.rotation.x = -Math.PI / 2;
-          tile.position.set(i * tileSize - half + tileSize / 2, -1, j * tileSize - half + tileSize / 2);
-          scene.add(tile);
-        }
-      }
-
-      const wallMat = new THREE.MeshLambertMaterial({ color: 0x804d1a });
-      const wallH = 40, wallT = 10;
-      [-half, half].forEach(z => {
-        const w = new THREE.Mesh(new THREE.BoxGeometry(BOUNDARY_SIZE, wallH, wallT), wallMat);
-        w.position.set(0, wallH / 2 - 1, z);
-        scene.add(w);
-      });
-      [-half, half].forEach(x => {
-        const w = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, BOUNDARY_SIZE), wallMat);
-        w.position.set(x, wallH / 2 - 1, 0);
-        scene.add(w);
-      });
-    }
-
-    // --- Obstacles ---
-    function isInsideObstacle(x, z, pad = 8) {
-      for (const obs of obstacles) {
-        if (Math.abs(x - obs.x) < obs.size + pad && Math.abs(z - obs.z) < obs.size + pad) return true;
-      }
-      return false;
-    }
-
-    function insideBoundary(x, z) {
-      const half = BOUNDARY_SIZE / 2 - 15;
-      return x >= -half && x <= half && z >= -half && z <= half;
-    }
-
-    function spawnObstacles() {
-      const colors = [0xff0000, 0x0000ff, 0xff8000];
-      for (let i = 0; i < OBSTACLE_COUNT; i++) {
-        while (true) {
-          const x = (Math.random() - 0.5) * (BOUNDARY_SIZE - 100);
-          const z = (Math.random() - 0.5) * (BOUNDARY_SIZE - 100);
-          if (Math.hypot(x, z) > 100 && !isInsideObstacle(x, z, 15)) {
-            const group = new THREE.Group();
-            const mat = new THREE.MeshLambertMaterial({ color: colors[i % colors.length] });
-            const base = new THREE.Mesh(new THREE.BoxGeometry(OBSTACLE_SIZE * 2, OBSTACLE_SIZE, OBSTACLE_SIZE / 2), mat);
-            base.position.y = OBSTACLE_SIZE / 2 - 1;
-            const top = new THREE.Mesh(new THREE.BoxGeometry(OBSTACLE_SIZE * 1.6, OBSTACLE_SIZE * 0.6, OBSTACLE_SIZE * 0.3), mat);
-            top.position.y = OBSTACLE_SIZE * 1.2 - 1;
-            group.add(base, top);
-            group.position.set(x, 0, z);
-            scene.add(group);
-            obstacles.push({ x, z, size: OBSTACLE_SIZE, mesh: group });
-            break;
-          }
-        }
-      }
-    }
-
-    // --- Upgraded Player Mesh ---
-    const playerGroup = new THREE.Group();
-    function buildPlayer() {
-      // Soft ground shadow disc
-      const shadowDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(15, 24),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 })
-      );
-      shadowDisc.rotation.x = -Math.PI / 2;
-      shadowDisc.position.y = -0.8;
-      playerGroup.add(shadowDisc);
-
-      // Legs tucked cleanly inside torso width + boots
-      const legMat = new THREE.MeshLambertMaterial({ color: 0x7b1fa2 });
-      const bootMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
-      [-5, 5].forEach(lx => {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 3.2, 22, 12), legMat);
-        leg.position.set(lx, 11, 0);
-        playerGroup.add(leg);
-
-        const boot = new THREE.Mesh(new THREE.BoxGeometry(7, 4, 10), bootMat);
-        boot.position.set(lx, 2, 1.5);
-        playerGroup.add(boot);
-      });
-
-      // Torso + belt
-      const torso = new THREE.Mesh(
-        new THREE.BoxGeometry(20, 28, 11),
-        new THREE.MeshLambertMaterial({ color: 0x2e7d32 })
-      );
-      torso.position.y = 35;
-      playerGroup.add(torso);
-
-      const belt = new THREE.Mesh(
-        new THREE.BoxGeometry(20.6, 3, 11.6),
-        new THREE.MeshLambertMaterial({ color: 0x1b1b1b })
-      );
-      belt.position.y = 22;
-      playerGroup.add(belt);
-
-      // Neck + Head + Hair + Eyes
-      const skinMat = new THREE.MeshLambertMaterial({ color: 0xe0ac69 });
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4, 5, 12), skinMat);
-      neck.position.y = 50.5;
-      playerGroup.add(neck);
-
-      const head = new THREE.Mesh(new THREE.SphereGeometry(9, 18, 18), skinMat);
-      head.position.y = 60;
-      playerGroup.add(head);
-
-      const hair = new THREE.Mesh(
-        new THREE.SphereGeometry(9.3, 18, 18, 0, Math.PI * 2, 0, Math.PI * 0.52),
-        new THREE.MeshLambertMaterial({ color: 0x1a1a1a })
-      );
-      hair.position.set(0, 60.5, -0.5);
-      hair.rotation.x = -0.15;
-      playerGroup.add(hair);
-
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
-      [-3, 3].forEach(ex => {
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 8), eyeMat);
-        eye.position.set(ex, 60.5, 8.3);
-        playerGroup.add(eye);
-      });
-
-      // Multi-part Weapon connected to chest & hands
-      // Multi-part Weapon held out in front by both hands (outside the chest)
-      const gunGroup = new THREE.Group();
-      const bodyMat = new THREE.MeshLambertMaterial({ color: 0x37474f });
-      const barrelMat = new THREE.MeshLambertMaterial({ color: 0x90a4ae });
-
-      const receiver = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.5, 14), bodyMat);
-      receiver.position.set(-2, 41, 18);
-      gunGroup.add(receiver);
-
-      const grip = new THREE.Mesh(new THREE.BoxGeometry(2.4, 5, 3), bodyMat);
-      grip.position.set(-2, 37.5, 14);
-      grip.rotation.x = -0.25;
-      gunGroup.add(grip);
-
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 16, 12), barrelMat);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(-2, 41.8, 32);
-      gunGroup.add(barrel);
-
-      playerGroup.add(gunGroup);
-
-      // Arms reaching forward to grip the trigger & barrel
-      const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.4, 13, 12), skinMat);
-      rightArm.position.set(-7.5, 41, 11);
-      rightArm.rotation.set(Math.PI / 2 - 0.1, 0, -0.45);
-      playerGroup.add(rightArm);
-
-      const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.4, 19, 12), skinMat);
-      leftArm.position.set(5.5, 41.5, 14);
-      leftArm.rotation.set(Math.PI / 2 - 0.08, 0, 0.52);
-      playerGroup.add(leftArm);
-
-      scene.add(playerGroup);
-    }
-
-    const fpBarrel = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.2, 1.6, 26, 16),
-      new THREE.MeshLambertMaterial({ color: 0x555555 })
-    );
-    fpBarrel.rotation.x = Math.PI / 2 - 0.15;
-    fpBarrel.position.set(6, -8, -18);
-    fpBarrel.visible = false;
-    camera.add(fpBarrel);
-    scene.add(camera);
-
-    // --- Enemies ---
-    class Enemy {
-      constructor(type = null) {
-        this.group = new THREE.Group();
-        scene.add(this.group);
-        this.respawn(type);
-      }
-
-      buildMesh() {
-        while (this.group.children.length) this.group.remove(this.group.children[0]);
-
-        const isTank = this.type === "tank";
-        const height = isTank ? 35 : 25;
-        const width = isTank ? 16 : 10;
-        const depth = isTank ? 12 : 10;
-        const colorHex = this.type === "normal" ? 0x009900 : this.type === "runner" ? 0x0000cc : 0xcc0000;
-
-        const legMat = new THREE.MeshLambertMaterial({ color: 0x4d4d4d });
-        [-4, 4].forEach(lx => {
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 15, 10), legMat);
-          leg.position.set(lx, 7.5, 0);
-          this.group.add(leg);
-        });
-
-        const body = new THREE.Mesh(
-          new THREE.BoxGeometry(width, height, depth),
-          new THREE.MeshLambertMaterial({ color: colorHex })
-        );
-        body.position.y = 15 + height / 2;
-        this.group.add(body);
-
-        const head = new THREE.Mesh(
-          new THREE.SphereGeometry(7, 14, 14),
-          new THREE.MeshLambertMaterial({ color: 0x0d0d0d })
-        );
-        head.position.y = 15 + height + 9;
-        this.group.add(head);
-
-        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-        [-2.5, 2.5].forEach(ex => {
-          const eye = new THREE.Mesh(new THREE.SphereGeometry(1.5, 6, 6), eyeMat);
-          eye.position.set(ex, 15 + height + 11, depth / 2 + 2);
-          this.group.add(eye);
-        });
-
-        const armMat = new THREE.MeshLambertMaterial({ color: 0x664d33 });
-        const armTh = isTank ? 5 : 3;
-        const armLen = isTank ? 20 : 16;
-        [-13, 13].forEach(ax => {
-          const arm = new THREE.Mesh(new THREE.BoxGeometry(armTh, armLen, armTh), armMat);
-          arm.position.set(ax, 15 + height - 10, 0);
-          this.group.add(arm);
-        });
-      }
-
-      respawn(forcedType = null) {
-        const types = ["normal", "runner", "tank"];
-        this.type = types.includes(forcedType) ? forcedType : types[Math.floor(Math.random() * types.length)];
-
-        let baseHealth, baseSpeed;
-        if (this.type === "normal") { baseHealth = 2; baseSpeed = 0.35; }
-        else if (this.type === "runner") { baseHealth = 1; baseSpeed = 0.75; }
-        else { baseHealth = 4; baseSpeed = 0.20; }
-
-        this.health = Math.max(1, baseHealth - weaponPowerLevel);
-        this.isDead = false;
-
-        const angle = Math.random() * Math.PI * 2;
-        const dist = 300 + Math.random() * 150;
-        this.x = dist * Math.sin(angle);
-        this.z = dist * Math.cos(angle);
-        this.y = 15;
-
-        const lvl = Math.min(currentWave, 10);
-        this.speed = baseSpeed * (1 + (lvl - 1) * 0.1);
-
-        this.buildMesh();
-        this.group.position.set(this.x, 0, this.z);
-      }
-
-      update(dtScale) {
-        const dx = playerPos.x - this.x;
-        const dz = playerPos.z - this.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0) {
-          const nx = this.x + (dx / dist) * this.speed * dtScale;
-          const nz = this.z + (dz / dist) * this.speed * dtScale;
-          if (insideBoundary(nx, nz) && !isInsideObstacle(nx, nz)) {
-            this.x = nx;
-            this.z = nz;
-          }
-          this.group.rotation.y = Math.atan2(dx, dz);
-        }
-        this.group.position.set(this.x, 0, this.z);
-      }
-    }
-
-    // --- Bullets ---
-    class Bullet {
-      constructor(x, y, z, angle, targetEnemy = null, cheatBullet = false) {
-        this.x = x;
-        this.y = y;
-        this.z = z;
-        this.angle = angle;
-        this.targetEnemy = targetEnemy;
-        this.cheatBullet = cheatBullet;
-        this.hit = false;
-        this.hitEnemy = false;
-        this.speed = 12;
-
-        this.mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(4, 4, 8),
-          new THREE.MeshBasicMaterial({ color: 0xff0000 })
-        );
-        this.mesh.position.set(x, y, z);
-        this.mesh.rotation.y = THREE.MathUtils.degToRad(angle);
-        scene.add(this.mesh);
-      }
-
-      update(dtScale) {
-        if (this.hit) return;
-        if (this.cheatBullet && this.targetEnemy && !this.targetEnemy.isDead) {
-          const dx = this.targetEnemy.x - this.x;
-          const dy = (this.targetEnemy.y + 15) - this.y;
-          const dz = this.targetEnemy.z - this.z;
-          const dist = Math.hypot(dx, dy, dz);
-          if (dist > 1) {
-            this.x += (dx / dist) * this.speed * dtScale;
-            this.y += (dy / dist) * this.speed * dtScale;
-            this.z += (dz / dist) * this.speed * dtScale;
-          } else {
-            this.hit = true;
-          }
-        } else {
-          const rad = THREE.MathUtils.degToRad(this.angle);
-          const nx = this.x + this.speed * Math.sin(rad) * dtScale;
-          const nz = this.z + this.speed * Math.cos(rad) * dtScale;
-          if (insideBoundary(nx, nz)) {
-            this.x = nx;
-            this.z = nz;
-          } else {
-            this.hit = true;
-          }
-        }
-        this.mesh.position.set(this.x, this.y, this.z);
-      }
-
-      destroy() {
-        scene.remove(this.mesh);
-      }
-    }
-
-    // --- Pickups & Particles ---
-    function spawnPickup(colorHex, ptype) {
-      const x = (Math.random() - 0.5) * (BOUNDARY_SIZE - 100);
-      const z = (Math.random() - 0.5) * (BOUNDARY_SIZE - 100);
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(9, 16, 16),
-        new THREE.MeshLambertMaterial({ color: colorHex })
-      );
-      mesh.position.set(x, 10, z);
-      scene.add(mesh);
-      return {
-        x, z, ptype, mesh,
-        offset: Math.random() * 5,
-        timer: ptype === "health" ? Infinity : 600
-      };
-    }
-
-    function addBloodSplatter(x, y, z) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-      for (let i = 0; i < 25; i++) {
-        const size = 2 + Math.random() * 2;
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mat);
-        mesh.position.set(
-          x + (Math.random() - 0.5) * 4,
-          y + (Math.random() - 0.5) * 4,
-          z + (Math.random() - 0.5) * 4
-        );
-        scene.add(mesh);
-        particles.push({
-          mesh,
-          dx: (Math.random() - 0.5) * 2,
-          dy: 0.5 + Math.random(),
-          dz: (Math.random() - 0.5) * 2,
-          life: 30
-        });
-      }
-    }
-
-    // --- Notifications & HUD ---
-    const notifEl = document.getElementById("notification");
-    function showNotification(text, cssColor = "#ff3333") {
-      notifEl.textContent = text;
-      notifEl.style.color = cssColor;
-      notificationTimer = 180;
-    }
-
-    function syncMobileLabels() {
-      document.getElementById("btn-view").textContent = followCamera ? "View: 1st" : "View: 3rd";
-      document.getElementById("btn-cheat").textContent = cheatMode ? "Cheat: ON" : "Cheat: OFF";
-      document.getElementById("btn-pause").textContent = gamePaused ? "Resume" : "Pause";
-    }
-
-    function updateHUD() {
-      const fracH = Math.max(0, playerHealth / MAX_HEALTH);
-      const hColor = fracH > 0.66 ? "#00ff00" : fracH > 0.33 ? "#ffff00" : "#ff3333";
-      document.getElementById("health-fill").style.width = `${fracH * 100}%`;
-      document.getElementById("health-fill").style.background = hColor;
-      document.getElementById("health-label").style.color = hColor;
-      document.getElementById("health-label").textContent = `Health: ${playerHealth}/${MAX_HEALTH}`;
-
-      document.getElementById("wave-fill").style.width = `${(currentWave / 10) * 100}%`;
-      document.getElementById("wave-label").textContent = `Level: ${currentWave}/10`;
-
-      const rem = Math.max(0, MAX_MISSED_BULLETS - bulletsMissed);
-      document.getElementById("score-text").textContent = `Score: ${gameScore}`;
-      document.getElementById("weapon-text").textContent = `Weapon Lv: ${weaponPowerLevel}`;
-      document.getElementById("misses-text").textContent = `Misses left: ${rem}/${MAX_MISSED_BULLETS}`;
-
-      const shieldEl = document.getElementById("shield-status");
-      shieldEl.textContent = shieldActive && shieldTimer > 0 ? `Shield On (${Math.ceil(shieldTimer / 60)}s)` : "";
-
-      document.getElementById("cheat-indicator").style.display = cheatMode ? "block" : "none";
-      document.getElementById("crosshair").style.display = (followCamera && !gameOver && !gamePaused) ? "block" : "none";
-
-      const overlay = document.getElementById("center-overlay");
-      if (gameOver) {
-        overlay.style.display = "block";
-        overlay.style.color = "#ff4444";
-        overlay.textContent = "GAME OVER — Tap or Press R to Restart";
-      } else if (gamePaused) {
-        overlay.style.display = "block";
-        overlay.style.color = "#ffffff";
-        overlay.textContent = "PAUSED";
-      } else {
-        overlay.style.display = "none";
-      }
-    }
-
-    // --- Actions ---
-    function fireBullet() {
-      if (gamePaused || gameOver) return;
-      let target = null;
-      let cheatFlag = false;
-
-      if (cheatMode) {
-        let minD = Infinity;
-        for (const e of enemies) {
-          if (!e.isDead) {
-            const d = Math.hypot(e.x - playerPos.x, e.z - playerPos.z);
-            if (d < minD) { minD = d; target = e; }
-          }
-        }
-        if (target) cheatFlag = true;
-      }
-
-      const rad = THREE.MathUtils.degToRad(playerAngle);
-      let bx, by, bz;
-      if (followCamera) {
-        bx = playerPos.x;
-        by = playerPos.y + playerHeight + 10;
-        bz = playerPos.z;
-      } else {
-        bx = playerPos.x + 25 * Math.sin(rad);
-        by = playerPos.y + 35;
-        bz = playerPos.z + 25 * Math.cos(rad);
-      }
-      bullets.push(new Bullet(bx, by, bz, playerAngle, target, cheatFlag));
-    }
-
-    function movePlayer(dx, dz) {
-      const nx = playerPos.x + dx;
-      const nz = playerPos.z + dz;
-      if (insideBoundary(nx, nz) && !isInsideObstacle(nx, nz)) {
-        playerPos.x = nx;
-        playerPos.z = nz;
-      }
-    }
-
-    function toggleView() {
-      if (gamePaused || gameOver) return;
-      followCamera = !followCamera;
-      syncMobileLabels();
-    }
-
-    function toggleCheat() {
-      if (gamePaused || gameOver) return;
-      cheatMode = !cheatMode;
-      syncMobileLabels();
-    }
-
-    function togglePause() {
-      if (gameOver) return;
-      gamePaused = !gamePaused;
-      syncMobileLabels();
-    }
-
-    function resetGame() {
-      playerPos.set(0, 0, 0);
-      playerAngle = 0;
-      bullets.forEach(b => b.destroy());
-      bullets.length = 0;
-      healthPickups.forEach(p => scene.remove(p.mesh));
-      healthPickups.length = 0;
-      powerUps.forEach(p => scene.remove(p.mesh));
-      powerUps.length = 0;
-
-      while (enemies.length > MAX_ENEMIES_BASE) {
-        const extra = enemies.pop();
-        scene.remove(extra.group);
-      }
-      enemies.forEach(e => e.respawn());
-
-      cheatMode = false;
-      followCamera = false;
-      gamePaused = false;
-      gameOver = false;
-      gameScore = 0;
-      playerHealth = MAX_HEALTH;
-      bulletsMissed = 0;
-      currentWave = 1;
-      zombiesKilled = 0;
-      waveProgressTracker = 0;
-      shieldActive = false;
-      shieldTimer = 0;
-      weaponPowerLevel = 0;
-      notifEl.textContent = "";
-      notificationTimer = 0;
-      syncMobileLabels();
-    }
-
-    // --- Desktop Input Listeners ---
-    window.addEventListener("keydown", e => {
-      const k = e.key.toLowerCase();
-      keys[k] = true;
-
-      if (gameOver && k === "r") { resetGame(); return; }
-      if (k === "p") { togglePause(); return; }
-      if (gamePaused) return;
-
-      if (k === "c") toggleCheat();
-      if (k === "v") toggleView();
-    });
-
-    window.addEventListener("keyup", e => {
-      keys[e.key.toLowerCase()] = false;
-    });
-
-    window.addEventListener("mousedown", e => {
-      if (e.target !== renderer.domElement) return;
-      if (gamePaused || gameOver) return;
-      if (e.button === 0) fireBullet();
-      if (e.button === 2) toggleView();
-    });
-
-    window.addEventListener("contextmenu", e => e.preventDefault());
-
-    // --- Mobile Touch Listeners ---
-    const joystickZone = document.getElementById("joystick-zone");
-    const joystickKnob = document.getElementById("joystick-knob");
-
-    function updateJoystick(clientX, clientY) {
-      const rect = joystickZone.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      const maxRadius = rect.width * 0.38;
-
-      let dx = clientX - centerX;
-      let dy = clientY - centerY;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist > maxRadius) {
-        dx = (dx / dist) * maxRadius;
-        dy = (dy / dist) * maxRadius;
-      }
-
-      joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-      joyTurn = dx / maxRadius;
-      joyForward = -dy / maxRadius;
-    }
-
-    function resetJoystick() {
-      joyTouchId = null;
-      joyForward = 0;
-      joyTurn = 0;
-      joystickKnob.style.transform = "translate(-50%, -50%)";
-    }
-
-    joystickZone.addEventListener("touchstart", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (joyTouchId !== null) return;
-      const t = e.changedTouches[0];
-      joyTouchId = t.identifier;
-      updateJoystick(t.clientX, t.clientY);
-    }, { passive: false });
-
-    joystickZone.addEventListener("touchmove", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyTouchId) {
-          updateJoystick(t.clientX, t.clientY);
-        }
-      }
-    }, { passive: false });
-
-    joystickZone.addEventListener("touchend", e => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyTouchId) resetJoystick();
-      }
-    });
-    joystickZone.addEventListener("touchcancel", resetJoystick);
-
-    const fireBtn = document.getElementById("fire-btn");
-    fireBtn.addEventListener("touchstart", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      fireBullet();
-    }, { passive: false });
-
-    document.getElementById("btn-view").addEventListener("touchstart", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleView();
-    }, { passive: false });
-
-    document.getElementById("btn-cheat").addEventListener("touchstart", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleCheat();
-    }, { passive: false });
-
-    document.getElementById("btn-pause").addEventListener("touchstart", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      togglePause();
-    }, { passive: false });
-
-    const centerOverlay = document.getElementById("center-overlay");
-    centerOverlay.addEventListener("touchstart", e => {
-      e.preventDefault();
-      if (gameOver) resetGame();
-      else if (gamePaused) togglePause();
-    }, { passive: false });
-    centerOverlay.addEventListener("click", () => {
-      if (gameOver) resetGame();
-      else if (gamePaused) togglePause();
-    });
-
-    renderer.domElement.addEventListener("touchstart", e => {
-      e.preventDefault();
-      if (camTouchId === null && e.changedTouches.length > 0) {
-        const t = e.changedTouches[0];
-        camTouchId = t.identifier;
-        lastCamTouchX = t.clientX;
-        lastCamTouchY = t.clientY;
-      }
-    }, { passive: false });
-
-    renderer.domElement.addEventListener("touchmove", e => {
-      e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier === camTouchId) {
-          const dx = t.clientX - lastCamTouchX;
-          const dy = t.clientY - lastCamTouchY;
-          cameraAngle -= dx * 0.4;
-          cameraHeight = Math.min(Math.max(cameraHeight + dy * 0.8, 50), 800);
-          lastCamTouchX = t.clientX;
-          lastCamTouchY = t.clientY;
-        }
-      }
-    }, { passive: false });
-
-    renderer.domElement.addEventListener("touchend", e => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === camTouchId) camTouchId = null;
-      }
-    });
-    renderer.domElement.addEventListener("touchcancel", () => { camTouchId = null; });
-
-    window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    // --- Main Loop ---
-    buildArena();
-    spawnObstacles();
-    buildPlayer();
-    for (let i = 0; i < MAX_ENEMIES_BASE; i++) enemies.push(new Enemy());
-
-    let lastTime = performance.now();
-    function animate(now) {
-      requestAnimationFrame(animate);
-      const dtScale = Math.min((now - lastTime) / 16.667, 3);
-      lastTime = now;
-
-      if (!gamePaused && !gameOver) {
-        const step = 3.2 * dtScale;
-        const rad = THREE.MathUtils.degToRad(playerAngle);
-
-        let moveAxis = 0;
-        if (keys["w"]) moveAxis += 1;
-        if (keys["s"]) moveAxis -= 1;
-        if (Math.abs(joyForward) > 0.1) moveAxis += joyForward;
-        moveAxis = Math.max(-1, Math.min(1, moveAxis));
-        if (moveAxis !== 0) {
-          movePlayer(step * moveAxis * Math.sin(rad), step * moveAxis * Math.cos(rad));
-        }
-
-        let turnAxis = 0;
-        if (keys["a"]) turnAxis += 1;
-        if (keys["d"]) turnAxis -= 1;
-        if (Math.abs(joyTurn) > 0.1) turnAxis -= joyTurn;
-        turnAxis = Math.max(-1, Math.min(1, turnAxis));
-        if (turnAxis !== 0) {
-          playerAngle += 2.5 * turnAxis * dtScale;
-        }
-
-        if (keys["arrowleft"]) cameraAngle -= 2.5 * dtScale;
-        if (keys["arrowright"]) cameraAngle += 2.5 * dtScale;
-        if (keys["arrowup"]) cameraHeight = Math.min(cameraHeight + 5 * dtScale, 800);
-        if (keys["arrowdown"]) cameraHeight = Math.max(cameraHeight - 5 * dtScale, 50);
-
-        if (cheatMode) {
-          let closest = null, minD = Infinity;
-          for (const e of enemies) {
-            if (!e.isDead) {
-              const d = Math.hypot(e.x - playerPos.x, e.z - playerPos.z);
-              if (d < minD) { minD = d; closest = e; }
-            }
-          }
-          if (closest) {
-            const targetAngle = THREE.MathUtils.radToDeg(Math.atan2(closest.x - playerPos.x, closest.z - playerPos.z));
-            let diff = (targetAngle - playerAngle + 360) % 360;
-            if (diff > 180) diff -= 360;
-            playerAngle += diff * 0.15;
-            if (Math.abs(diff) < 6 && Math.random() < 0.08) fireBullet();
-          }
-        }
-
-        for (let i = bullets.length - 1; i >= 0; i--) {
-          const b = bullets[i];
-          b.update(dtScale);
-          if (b.hit) {
-            if (!b.hitEnemy && !b.cheatBullet) {
-              bulletsMissed++;
-              if (bulletsMissed >= MAX_MISSED_BULLETS) {
-                gameOver = true;
-                showNotification("Too many misses! Game Over.", "#ff3333");
-              }
-            }
-            b.destroy();
-            bullets.splice(i, 1);
-          }
-        }
-
-        if (Math.random() < 0.005 * dtScale && healthPickups.length < 3) {
-          healthPickups.push(spawnPickup(0xff66b2, "health"));
-        }
-        if (Math.random() < 0.01 * dtScale && powerUps.length < 2) {
-          const isShield = Math.random() < 0.5;
-          powerUps.push(spawnPickup(isShield ? 0x9933cc : 0x00e6e6, isShield ? "shield" : "upgrade"));
-        }
-
-        const tSec = now / 500;
-        for (let i = healthPickups.length - 1; i >= 0; i--) {
-          const hp = healthPickups[i];
-          hp.mesh.position.y = 10 + Math.sin(tSec + hp.offset) * 3;
-          if (Math.abs(playerPos.x - hp.x) < 15 && Math.abs(playerPos.z - hp.z) < 15) {
-            playerHealth = Math.min(MAX_HEALTH, playerHealth + 1);
-            showNotification("Health orb taken!", "#ff66b2");
-            scene.remove(hp.mesh);
-            healthPickups.splice(i, 1);
-          }
-        }
-
-        for (let i = powerUps.length - 1; i >= 0; i--) {
-          const pu = powerUps[i];
-          pu.timer -= dtScale;
-          pu.mesh.position.y = 10 + Math.sin(tSec + pu.offset) * 3;
-          if (pu.timer <= 0) {
-            scene.remove(pu.mesh);
-            powerUps.splice(i, 1);
-          } else if (Math.abs(playerPos.x - pu.x) < 15 && Math.abs(playerPos.z - pu.z) < 15) {
-            if (pu.ptype === "shield") {
-              shieldActive = true;
-              shieldTimer = MAX_POWERUP_LIFETIME;
-              showNotification("Shield taken!", "#cc66ff");
-            } else {
-              weaponPowerLevel++;
-              showNotification("Weapon upgraded!", "#00e6e6");
-            }
-            scene.remove(pu.mesh);
-            powerUps.splice(i, 1);
-          }
-        }
-
-        const maxEn = MAX_ENEMIES_BASE + (currentWave - 1) * 3;
-        while (enemies.length < maxEn) enemies.push(new Enemy());
-
-        for (const e of enemies) {
-          e.update(dtScale);
-
-          if (Math.hypot(playerPos.x - e.x, playerPos.z - e.z) < 20) {
-            if (shieldActive && shieldTimer > 0) {
-              shieldActive = false;
-              shieldTimer = 0;
-              showNotification("Shield used!", "#cc66ff");
-            } else {
-              playerHealth--;
-              showNotification("Hit by zombie!", "#ff3333");
-              if (playerHealth <= 0) {
-                gameOver = true;
-                showNotification("You died!", "#ff3333");
-              }
-            }
-            e.respawn();
-            continue;
-          }
-
-          for (const b of bullets) {
-            if (!b.hit && Math.hypot(b.x - e.x, b.z - e.z) < 15) {
-              b.hit = true;
-              b.hitEnemy = true;
-              e.health -= (1 + weaponPowerLevel);
-              if (e.health <= 0) {
-                gameScore++;
-                zombiesKilled++;
-                addBloodSplatter(e.x, e.y + 15, e.z);
-                e.respawn();
-              }
-              break;
-            }
-          }
-        }
-
-        if (zombiesKilled >= waveProgressTracker + 5) {
-          waveProgressTracker += 5;
-          if (currentWave < 10) {
-            currentWave++;
-            showNotification("Terror is starting!!!", "#ff3333");
-          } else {
-            showNotification("Final Wave!!!", "#ff3333");
-          }
-        }
-
-        if (shieldTimer > 0) {
-          shieldTimer -= dtScale;
-          if (shieldTimer <= 0) shieldActive = false;
-        }
-
-        for (let i = particles.length - 1; i >= 0; i--) {
-          const p = particles[i];
-          p.mesh.position.x += p.dx * dtScale;
-          p.mesh.position.y += p.dy * dtScale;
-          p.mesh.position.z += p.dz * dtScale;
-          p.dy -= 0.06 * dtScale;
-          p.life -= dtScale;
-          if (p.life <= 0) {
-            scene.remove(p.mesh);
-            particles.splice(i, 1);
-          }
-        }
-      }
-
-      if (notificationTimer > 0) {
-        notificationTimer -= dtScale;
-        if (notificationTimer <= 0) notifEl.textContent = "";
-      }
-
-      playerGroup.position.copy(playerPos);
-      playerGroup.rotation.set(gameOver ? Math.PI / 2 : 0, THREE.MathUtils.degToRad(playerAngle), 0);
-
-      if (followCamera && !gameOver) {
-        playerGroup.visible = false;
-        fpBarrel.visible = true;
-        const yaw = THREE.MathUtils.degToRad(playerAngle);
-        camera.position.set(playerPos.x, playerPos.y + 35, playerPos.z);
-        camera.lookAt(
-          playerPos.x + 100 * Math.sin(yaw),
-          playerPos.y + 15,
-          playerPos.z + 100 * Math.cos(yaw)
-        );
-      } else {
-        playerGroup.visible = true;
-        fpBarrel.visible = false;
-        const camRad = THREE.MathUtils.degToRad(cameraAngle);
-        camera.position.set(
-          playerPos.x + 250 * Math.sin(camRad),
-          playerPos.y + cameraHeight,
-          playerPos.z + 250 * Math.cos(camRad)
-        );
-        camera.lookAt(playerPos.x, playerPos.y + playerHeight, playerPos.z);
-      }
-
-      updateHUD();
-      renderer.render(scene, camera);
-    }
-
-    requestAnimationFrame(animate);
-  </script>
+  <!-- Main Menu -->
+  <div id="main-menu" class="menu-panel">
+    <div class="panel-inner">
+      <h1>ZOMBIE SURVIVAL 3D</h1>
+      <p>Survive the zombie hordes. Enhanced edition.</p>
+      <p id="build-badge" style="font-size:12px;opacity:.65;letter-spacing:1px;margin-top:-6px">BUILD 2026-12-08 · A* AUTO + DAMAGE V3</p>
+      <button class="menu-btn" onclick="startGame()">▶ PLAY</button>
+      <button class="menu-btn" onclick="showLevelSelect()">LEVELS</button>
+      <button class="menu-btn" onclick="showModes()">MODES</button>
+      <button class="menu-btn" onclick="showMissions()">MISSIONS</button>
+      <button class="menu-btn" onclick="showShop()">SHOP</button>
+      <button class="menu-btn" onclick="showSettings()">SETTINGS</button>
+    </div>
+  </div>
+
+  <!-- Level Select -->
+  <div id="level-select" class="menu-panel">
+    <div class="panel-inner">
+      <h1>SELECT LEVEL</h1>
+      <p>Complete previous levels to unlock the next.</p>
+      <div id="level-grid" class="level-grid"></div>
+      <button class="back-btn" onclick="backToMainMenu()">Back</button>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settings-menu" class="menu-panel">
+    <div class="panel-inner">
+      <h1>SETTINGS</h1>
+      <div class="setting">
+        <label for="volume-slider">Volume: <span id="volume-value">80</span></label>
+        <input id="volume-slider" type="range" min="0" max="100" value="80">
+      </div>
+      <div class="setting">
+        <label for="sensitivity-slider">Sensitivity: <span id="sensitivity-value">5</span></label>
+        <input id="sensitivity-slider" type="range" min="1" max="10" value="5">
+      </div>
+      <div class="setting">
+        <label for="graphics-quality">Graphics Quality</label>
+        <select id="graphics-quality">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+      <div class="setting">
+        <label for="touch-controls"><input type="checkbox" id="touch-controls" checked> Show touch controls</label>
+      </div>
+      <div class="setting">
+        <label for="language-select">Language</label>
+        <select id="language-select">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+        </select>
+      </div>
+      <button class="menu-btn" onclick="SettingsMenu.saveAndClose()">Save &amp; Back</button>
+      <button class="back-btn" onclick="backToMainMenu()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Shop -->
+  <div id="shop-menu" class="menu-panel">
+    <div class="panel-inner">
+      <h1>SHOP</h1>
+      <p>Coins: <b id="shop-coins">0</b></p>
+      <div id="shop-content"></div>
+      <button class="back-btn" onclick="backToMainMenu()">Back</button>
+    </div>
+  </div>
+
+  <!-- Mission Board -->
+  <div id="mission-board" class="menu-panel">
+    <div class="panel-inner">
+      <h1>MISSION BOARD</h1>
+      <p>Complete objectives to earn coins.</p>
+      <div id="missions-grid" class="missions-grid"></div>
+      <button class="back-btn" onclick="backToMainMenu()">Back</button>
+    </div>
+  </div>
+
+  <!-- Mode Select -->
+  <div id="mode-select" class="menu-panel">
+    <div class="panel-inner">
+      <h1>SELECT MODE</h1>
+      <p>Choose your survival experience.</p>
+      <div id="mode-options" class="mode-options"></div>
+      <button class="back-btn" onclick="backToMainMenu()">Back</button>
+    </div>
+  </div>
+
+  <!-- Corner controls -->
+  <button id="audio-btn" class="corner-btn" onclick="AudioSystem.init()">🔊 Audio</button>
+  <button id="colorblind-btn" class="corner-btn" onclick="ColorblindMode.toggle()">Colorblind: Off</button>
+
+  <!-- Scripts -->
+  <script src="js/three.min.js?v=20261208"></script>
+  <script src="js/phase0_foundations.js?v=20261208g"></script>
+  <script src="js/phase1_menus_save.js?v=20261208g"></script>
+  <script src="js/phase2_enemies_bosses.js?v=20261208g"></script>
+  <script src="js/phase3_levels_weapons_modes.js?v=20261208g"></script>
+  <script src="js/phase4_polish.js?v=20261208g"></script>
 </body>
 </html>
