@@ -25,14 +25,14 @@
   // ------------------------------------------------------------------
   const ZS_WEAPONS = {
     weapons: {
-      pistol: { name: 'Pistol', description: 'Reliable semi-auto sidearm', damage: 1.1, fireRate: 2.6, spread: 2.0, projectile: 'bullet', speed: 60, range: 210, color: '#ffe066', sound: 'pistol', upgradeCost: 50 },
-      shotgun: { name: 'Shotgun', description: 'Eight pellets, brutal up close', damage: 1.1, fireRate: 0.95, spread: 13, projectile: 'pellet', pellets: 8, speed: 44, range: 95, color: '#ffb066', sound: 'shotgun', upgradeCost: 100 },
-      smg: { name: 'SMG', description: 'Full-auto bullet hose', damage: 0.85, fireRate: 10, spread: 5.5, projectile: 'bullet', speed: 62, range: 150, color: '#fff27a', sound: 'smg', upgradeCost: 75 },
-      rifle: { name: 'Rifle', description: 'Three-round burst, armor piercing', damage: 1.7, fireRate: 3.2, spread: 1.6, projectile: 'bullet', speed: 72, range: 230, pierce: 1, burst: 3, color: '#66ddff', sound: 'rifle', upgradeCost: 100 },
-      sniper: { name: 'Sniper', description: 'Hitscan rail shot, pierces three targets', damage: 12, fireRate: 0.85, spread: 0.2, projectile: 'beam', range: 420, pierce: 3, beamWidth: 1.2, beamColor: '#bb77ff', color: '#bb77ff', sound: 'sniper', upgradeCost: 150 },
-      rocket: { name: 'Rocket', description: 'Guided-warhead feel, huge splash', damage: 8, fireRate: 0.6, spread: 0.6, projectile: 'rocket', speed: 24, range: 320, explosionRadius: 115, color: '#ff5522', sound: 'rocket', upgradeCost: 200 },
-      flamethrower: { name: 'Flamethrower', description: 'Short-range cone of fire', damage: 0.6, fireRate: 11, spread: 10, projectile: 'flame', speed: 9, range: 72, color: '#ff7a1a', sound: 'flame', upgradeCost: 125 },
-      laser: { name: 'Laser', description: 'Rapid piercing energy beam', damage: 2.0, fireRate: 9, spread: 0.5, projectile: 'beam', range: 240, pierce: 2, beamWidth: 2.4, beamColor: '#00ffcc', color: '#00ffcc', sound: 'laser', upgradeCost: 175 }
+      pistol: { name: 'Pistol', description: 'Reliable semi-auto sidearm', damage: 5.0, fireRate: 3.2, spread: 2.0, projectile: 'bullet', speed: 60, range: 220, color: '#ffe066', sound: 'pistol', upgradeCost: 50 },
+      shotgun: { name: 'Shotgun', description: 'Eight pellets, brutal up close', damage: 2.4, fireRate: 0.95, spread: 13, projectile: 'pellet', pellets: 8, speed: 44, range: 100, color: '#ffb066', sound: 'shotgun', upgradeCost: 100 },
+      smg: { name: 'SMG', description: 'Full-auto bullet hose', damage: 1.6, fireRate: 11, spread: 4.5, projectile: 'bullet', speed: 62, range: 165, color: '#fff27a', sound: 'smg', upgradeCost: 75 },
+      rifle: { name: 'Rifle', description: 'Three-round burst, armor piercing', damage: 5.5, fireRate: 3.2, spread: 1.6, projectile: 'bullet', speed: 72, range: 245, pierce: 1, burst: 3, color: '#66ddff', sound: 'rifle', upgradeCost: 100 },
+      sniper: { name: 'Sniper', description: 'Hitscan rail shot, pierces four targets', damage: 45, fireRate: 0.9, spread: 0.2, projectile: 'beam', range: 450, pierce: 4, beamWidth: 1.2, beamColor: '#bb77ff', color: '#bb77ff', sound: 'sniper', upgradeCost: 150 },
+      rocket: { name: 'Rocket', description: 'Guided-warhead feel, huge splash', damage: 24, fireRate: 0.7, spread: 0.6, projectile: 'rocket', speed: 24, range: 340, explosionRadius: 135, minRadiusDamage: 9, color: '#ff5522', sound: 'rocket', upgradeCost: 200 },
+      flamethrower: { name: 'Flamethrower', description: 'Short-range cone of fire', damage: 1.3, fireRate: 12, spread: 10, projectile: 'flame', speed: 9, range: 85, color: '#ff7a1a', sound: 'flame', upgradeCost: 125 },
+      laser: { name: 'Laser', description: 'Rapid piercing energy beam', damage: 5.5, fireRate: 10, spread: 0.5, projectile: 'beam', range: 260, pierce: 2, beamWidth: 2.6, beamColor: '#00ffcc', color: '#00ffcc', sound: 'laser', upgradeCost: 175 }
     }
   };
 
@@ -46,7 +46,8 @@
       timeAttack: { name: 'Time Attack', desc: 'Score as many kills as possible in 3 minutes.' },
       lastStand: { name: 'Last Stand', desc: 'Defend the generator. It falls, you lose.' },
       bossRush: { name: 'Boss Rush', desc: 'Five bosses, back to back. No mercy.' },
-      dailyChallenge: { name: 'Daily Challenge', desc: 'Faster zombies and tougher odds.' }
+      dailyChallenge: { name: 'Daily Challenge', desc: 'Faster zombies and tougher odds.' },
+      autoSurvival: { name: 'Auto Survival', desc: 'AI takes over: dodges, aims and switches weapons to clear the horde.' }
     }
   };
 
