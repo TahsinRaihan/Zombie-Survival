@@ -88,6 +88,11 @@
         case 'hit': this.noise(0.05, 0.1); break;
         case 'kill': this.tone('sawtooth', 160, 50, 0.14, 0.12); break;
         case 'hurt': this.tone('square', 110, 55, 0.22, 0.18); break;
+        case 'playerHurt':
+          this.tone('sawtooth', 165, 38, 0.34, 0.26);
+          this.tone('square', 90, 40, 0.22, 0.16);
+          this.noise(0.09, 0.11);
+          break;
         case 'pickup': this.tone('sine', 660, 990, 0.16, 0.14); break;
         case 'wave': this.tone('sawtooth', 300, 460, 0.22, 0.1); break;
         case 'boss': this.tone('sawtooth', 70, 45, 0.7, 0.22); break;
@@ -113,8 +118,8 @@
     timer: 0,
 
     shake(intensity, duration) {
-      this.intensity = Math.max(this.intensity, intensity || 3);
-      this.timer = Math.max(this.timer, duration || 0.2);
+      this.intensity = Math.max(this.intensity, Math.min(intensity || 3, 7));
+      this.timer = Math.max(this.timer, Math.min(duration || 0.2, 0.35));
     },
 
     update(dt) {
@@ -141,12 +146,12 @@
   // Damage numbers
   // ------------------------------------------------------------------
   const DamageNumberSystem = {
-    show(x, y, damage, isCrit) {
+    show(x, y, damage, isCrit, isPlayer) {
       const container = $('damage-numbers');
       if (!container) return;
       const el = document.createElement('div');
-      el.className = 'damage-number';
-      el.textContent = (isCrit ? '★ ' : '') + Math.round(damage);
+      el.className = 'damage-number' + (isPlayer ? ' player-hit' : '');
+      el.textContent = (isPlayer ? '\u2212' : (isCrit ? '\u2605 ' : '')) + Math.round(damage);
       if (isCrit) el.style.color = '#ff6b6b';
       el.style.left = (x + (Math.random() - 0.5) * 24) + 'px';
       el.style.top = y + 'px';
