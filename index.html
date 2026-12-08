@@ -63,6 +63,47 @@
       display: none; z-index: 10; text-shadow: 1px 1px 3px #000;
     }
 
+    /* Threat radar: shows every zombie, boss, orb and obstacle at once. */
+    #radar-wrap {
+      position: fixed; right: 16px; bottom: 16px;
+      width: 158px; z-index: 15; pointer-events: none;
+      text-align: center;
+    }
+    #radar {
+      width: 158px; height: 158px; border-radius: 50%;
+      border: 2px solid rgba(0, 230, 128, .5);
+      background: rgba(2, 10, 12, .72);
+      box-shadow: 0 0 18px rgba(0, 230, 128, .28), inset 0 0 26px rgba(0, 230, 128, .1);
+      display: block;
+    }
+    #radar-wrap.auto #radar {
+      border-color: rgba(0, 255, 170, .95);
+      box-shadow: 0 0 28px rgba(0, 255, 170, .55), inset 0 0 30px rgba(0, 255, 170, .16);
+    }
+    #radar-label {
+      margin-top: 4px; font-size: 10px; letter-spacing: 2px;
+      color: #7dffc4; text-shadow: 1px 1px 2px #000; opacity: .85;
+    }
+
+    /* Red edge flash when the player actually takes damage. */
+    #damage-vignette {
+      position: fixed; inset: 0; z-index: 13; pointer-events: none;
+      opacity: 0; transition: opacity .4s ease-out;
+      background: radial-gradient(ellipse at center, rgba(255,0,0,0) 42%, rgba(255,0,0,.28) 68%, rgba(170,0,0,.72) 100%);
+    }
+    #damage-vignette.hit { opacity: 1; transition: opacity .04s ease-in; }
+
+    .damage-number.player-hit {
+      color: #ff4d4d; font-size: 26px;
+      text-shadow: 0 0 10px rgba(255,0,0,.9), 2px 2px 3px #000;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      #radar-wrap { width: 104px; right: 12px; bottom: 130px; }
+      #radar { width: 104px; height: 104px; }
+      #radar-label { display: none; }
+    }
+
     #crosshair {
       position: fixed; top: 50%; left: 50%;
       transform: translate(-50%, -50%);
@@ -321,6 +362,8 @@
     <div class="boss-bar-bg"><div id="boss-health-bar-fill"></div></div>
   </div>
   <div id="damage-numbers"></div>
+  <div id="damage-vignette"></div>
+  <div id="radar-wrap"><canvas id="radar" width="158" height="158"></canvas><div id="radar-label">THREAT RADAR</div></div>
 
   <div id="controls-help">
     <b>W/S</b> move &nbsp;|&nbsp; <b>A/D</b> turn &nbsp;|&nbsp; <b>Mouse / Space</b> fire &nbsp;|&nbsp;
@@ -346,7 +389,7 @@
     <div class="panel-inner">
       <h1>ZOMBIE SURVIVAL 3D</h1>
       <p>Survive the zombie hordes. Enhanced edition.</p>
-      <p id="build-badge" style="font-size:12px;opacity:.65;letter-spacing:1px;margin-top:-6px">BUILD 2026-12-08 · AUTO-DAMAGE V2</p>
+      <p id="build-badge" style="font-size:12px;opacity:.65;letter-spacing:1px;margin-top:-6px">BUILD 2026-12-08 · A* AUTO + DAMAGE V3</p>
       <button class="menu-btn" onclick="startGame()">▶ PLAY</button>
       <button class="menu-btn" onclick="showLevelSelect()">LEVELS</button>
       <button class="menu-btn" onclick="showModes()">MODES</button>
@@ -438,10 +481,10 @@
 
   <!-- Scripts -->
   <script src="js/three.min.js?v=20261208"></script>
-  <script src="js/phase0_foundations.js?v=20261208e"></script>
-  <script src="js/phase1_menus_save.js?v=20261208e"></script>
-  <script src="js/phase2_enemies_bosses.js?v=20261208e"></script>
-  <script src="js/phase3_levels_weapons_modes.js?v=20261208e"></script>
-  <script src="js/phase4_polish.js?v=20261208e"></script>
+  <script src="js/phase0_foundations.js?v=20261208g"></script>
+  <script src="js/phase1_menus_save.js?v=20261208g"></script>
+  <script src="js/phase2_enemies_bosses.js?v=20261208g"></script>
+  <script src="js/phase3_levels_weapons_modes.js?v=20261208g"></script>
+  <script src="js/phase4_polish.js?v=20261208g"></script>
 </body>
 </html>
