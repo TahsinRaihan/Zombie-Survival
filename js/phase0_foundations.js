@@ -96,6 +96,11 @@
   let bossDefeatedCount = 0;
   let burstRemaining = 0;
   let burstNextTime = 0;
+  let autoMode = false;
+  let autoMoving = false;
+  let autoWeaponTimer = 0;
+  let autoStrafeDir = 1;
+  let autoStrafeTimer = 0;
 
   let playerPos = new THREE.Vector3(0, 0, 0);
   let playerAngle = 0;
@@ -547,7 +552,7 @@
       this.isDead = false;
       this.group = new THREE.Group();
       scene.add(this.group);
-      this.maxHealth = Math.max(1, Math.round(this.cfg.health + Math.floor((level - 1) / 2)));
+      this.maxHealth = Math.max(1, Math.round(this.cfg.health + Math.floor((level - 1) / 3)));
       this.health = this.maxHealth;
       this.baseSpeed = this.cfg.speed;
       if (gameMode === 'dailyChallenge') this.baseSpeed *= 1.3;
@@ -988,7 +993,7 @@
       this.z = enemy.z;
       const dx = playerPos.x - enemy.x;
       const dz = playerPos.z - enemy.z;
-      this.angle = Math.atan2(dx, dz);
+      this.angle = Math.atan2(dx, dz) * 180 / Math.PI;
       this.speed = 6.5;
       this.life = 420;
       this.dead = false;
@@ -1239,6 +1244,11 @@
     setText('coins-value', coins);
     setText('score-value', score);
     setText('weapon-value', getWeapon().name + ' Lv' + weaponPowerLevel);
+    const autoBtn = $('auto-btn');
+    if (autoBtn) {
+      autoBtn.textContent = 'AUTO: ' + (autoMode ? 'ON' : 'OFF');
+      autoBtn.classList.toggle('active', autoMode);
+    }
 
     const shieldEl = $('shield-status');
     if (shieldEl) shieldEl.textContent = (shieldActive && shieldTimer > 0) ? 'SHIELD ON (' + Math.ceil(shieldTimer / 60) + 's)' : '';
@@ -1250,6 +1260,7 @@
       else if (gameMode === 'bossRush') modeEl.textContent = 'BOSS ' + Math.min(bossRushIndex + 1, 5) + '/5';
       else if (gameMode === 'endless') modeEl.textContent = 'ENDLESS MODE';
       else if (gameMode === 'dailyChallenge') modeEl.textContent = 'DAILY CHALLENGE';
+      else if (gameMode === 'autoSurvival') modeEl.textContent = '🤖 AUTO PILOT ACTIVE';
       else modeEl.textContent = '';
     }
 
@@ -1495,7 +1506,7 @@
     if (!cfg) return;
     if (bossAlive && !bossAlive.isDead) return;
     const bossCfg = Object.assign({}, cfg);
-    bossCfg.health = cfg.health + (level - 1) * 18;
+    bossCfg.health = cfg.health + (level - 1) * 8;
     bossCfg.scale = cfg.scale || 1.8;
     bossCfg.color = cfg.color !== undefined ? cfg.color : 0x8b0000;
     const boss = new Enemy('tank', bossCfg, true);
@@ -1565,7 +1576,7 @@
     hits.sort(function (a, b) { return a.proj - b.proj; });
     const pierce = w.pierce === undefined ? 1 : w.pierce;
     const maxHits = Math.min(hits.length, pierce);
-    const dmg = (w.damage || 1) * (1 + weaponPowerLevel * 0.25);
+    const dmg = (w.damage || 1) * (1 + weaponPowerLevel * 0.25) * (autoMode ? 1.25 : 1);
     for (let i = 0; i < maxHits; i++) {
       const zone = hits[i].perp < (hits[i].enemy.cfg.radius || 15) * 0.35 ? 'head' : 'torso';
       damageEnemy(hits[i].enemy, dmg, zone);
@@ -1591,7 +1602,7 @@
   }
 
   function shootOne(w) {
-    const baseDamage = (w.damage || 1) * (1 + weaponPowerLevel * 0.25);
+    const baseDamage = (w.damage || 1) * (1 + weaponPowerLevel * 0.25) * (autoMode ? 1.25 : 1);
     const muzzle = gunMuzzle();
     const spread = w.spread || 0;
 
@@ -1681,7 +1692,7 @@
     shootOne(w);
   }
 
-  function setWeapon(name) {
+  function setWeapon(name, silent) {
     const table = (window.ZS_WEAPONS && window.ZS_WEAPONS.weapons) || {};
     if (!table[name]) return false;
     if (name === currentWeapon) return true;
@@ -1690,9 +1701,198 @@
     buildPlayerWeapon(name);
     buildFpWeapon(name);
     applyWeaponSkin(equippedWeaponSkin);
-    showNotification(table[name].name.toUpperCase(), '#ffd166');
-    playSound('switch');
+    if (!silent) {
+      showNotification(table[name].name.toUpperCase(), '#ffd166');
+      playSound('switch');
+    }
     return true;
+  }
+
+  // ---------------- Auto survival ----------------
+  function setAutoMode(on) {
+    autoMode = !!on;
+    if (!autoMode) { mouseDown = false; autoMoving = false; }
+    const btn = $('auto-btn');
+    if (btn) {
+      btn.textContent = 'AUTO: ' + (autoMode ? 'ON' : 'OFF');
+      btn.classList.toggle('active', autoMode);
+    }
+    const mob = $('btn-auto');
+    if (mob) mob.textContent = 'Auto: ' + (autoMode ? 'ON' : 'OFF');
+    if (state === GameState.PLAYING) {
+      showNotification(autoMode ? 'AUTO PILOT ON — DODGING & AUTO-AIM' : 'AUTO PILOT OFF', autoMode ? '#00ffaa' : '#ffb366');
+    }
+  }
+
+  function toggleAutoMode() {
+    if (state !== GameState.PLAYING && state !== GameState.PAUSED) return;
+    setAutoMode(!autoMode);
+  }
+
+  function autoAngleDelta(a, b) {
+    let d = (a - b) % 360;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return d;
+  }
+
+  function autoMoveToward(dirX, dirZ, step) {
+    const base = Math.atan2(dirX, dirZ);
+    const offsets = [0, 0.45, -0.45, 0.9, -0.9, 1.5, -1.5, 2.4, -2.4, Math.PI];
+    for (let i = 0; i < offsets.length; i++) {
+      const a = base + offsets[i];
+      const sx = Math.sin(a), sz = Math.cos(a);
+      const nx = playerPos.x + sx * step;
+      const nz = playerPos.z + sz * step;
+      if (canStand(nx, nz, 7)) {
+        playerPos.x = nx;
+        playerPos.z = nz;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function autoChooseWeapon(threats, boss) {
+    const table = (window.ZS_WEAPONS && window.ZS_WEAPONS.weapons) || {};
+    let nearest = null, nearestD = Infinity;
+    let closeCount = 0, crowdCount = 0;
+    for (let i = 0; i < threats.length; i++) {
+      const t = threats[i];
+      if (t.d < nearestD) { nearestD = t.d; nearest = t.e; }
+      if (t.d < 105) closeCount++;
+      if (t.d < 230) crowdCount++;
+    }
+
+    let pick = 'rifle';
+    if (boss && !boss.isDead) {
+      const bd = Math.hypot(boss.x - playerPos.x, boss.z - playerPos.z);
+      const clear = canSeeTargetSniper(playerPos.x, playerPos.z, boss.x, boss.z);
+      if (bd <= 95) pick = 'shotgun';
+      else if (clear && bd < 380) pick = 'rocket';
+      else if (clear) pick = 'sniper';
+      else pick = 'laser';
+    } else if (nearest) {
+      const clear = canSeeTargetSniper(playerPos.x, playerPos.z, nearest.x, nearest.z);
+      if (closeCount >= 3 && nearestD > 90) pick = 'rocket';
+      else if (closeCount >= 2 && nearestD < 95) pick = 'flamethrower';
+      else if (nearestD < 70) pick = 'shotgun';
+      else if (nearestD < 145) pick = clear ? 'rifle' : 'smg';
+      else pick = clear ? 'sniper' : 'rifle';
+    } else if (crowdCount === 0) {
+      pick = 'pistol';
+    }
+
+    if (pick === 'rocket' && nearestD < 85) pick = 'shotgun';
+    if (table[pick] && pick !== currentWeapon) setWeapon(pick, true);
+  }
+
+  function updateAutoPilot(now, dtScale) {
+    autoMoving = false;
+    if (!autoMode || state !== GameState.PLAYING) return;
+
+    let nearest = null, nearestD = Infinity, boss = null;
+    const threats = [];
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (e.isDead) continue;
+      const d = Math.hypot(e.x - playerPos.x, e.z - playerPos.z);
+      threats.push({ e: e, d: d });
+      if (d < nearestD) { nearestD = d; nearest = e; }
+      if (e.isBoss) boss = e;
+    }
+
+    autoWeaponTimer -= dtScale;
+    if (autoWeaponTimer <= 0) {
+      autoWeaponTimer = 40;
+      autoChooseWeapon(threats, boss);
+    }
+
+    autoStrafeTimer -= dtScale;
+    if (autoStrafeTimer <= 0) {
+      autoStrafeTimer = 50 + Math.random() * 70;
+      autoStrafeDir *= -1;
+    }
+
+    // Dodge incoming acid projectiles by strafing out of their line.
+    let dodgeX = 0, dodgeZ = 0, dodging = false;
+    for (let i = 0; i < enemyProjectiles.length; i++) {
+      const p = enemyProjectiles[i];
+      const pd = Math.hypot(p.x - playerPos.x, p.z - playerPos.z);
+      if (pd > 150) continue;
+      const toPlayer = Math.atan2(playerPos.x - p.x, playerPos.z - p.z) * 180 / Math.PI;
+      if (Math.abs(autoAngleDelta(p.angle, toPlayer)) < 50) {
+        const side = deg2rad(p.angle + autoStrafeDir * 90);
+        dodgeX = Math.sin(side); dodgeZ = Math.cos(side);
+        dodging = true;
+        break;
+      }
+    }
+
+    let wantX = 0, wantZ = 0, hasWant = false;
+
+    // Low health: grab a health orb when one is close enough.
+    if (playerHealth <= 3 && healthPickups.length) {
+      let orb = null, orbD = Infinity;
+      for (let i = 0; i < healthPickups.length; i++) {
+        const hp = healthPickups[i];
+        const d = Math.hypot(hp.x - playerPos.x, hp.z - playerPos.z);
+        if (d < orbD) { orbD = d; orb = hp; }
+      }
+      if (orb && orbD < 320) {
+        wantX = orb.x - playerPos.x; wantZ = orb.z - playerPos.z;
+        hasWant = true;
+      }
+    }
+
+    if (!hasWant && dodging) {
+      wantX = dodgeX; wantZ = dodgeZ; hasWant = true;
+    }
+
+    if (!hasWant && nearest) {
+      const nx = (nearest.x - playerPos.x) / Math.max(1, nearestD);
+      const nz = (nearest.z - playerPos.z) / Math.max(1, nearestD);
+      if (nearestD < 70) {
+        // Back off from melee range.
+        wantX = -nx; wantZ = -nz; hasWant = true;
+      } else if (nearestD > 175) {
+        // Close the gap so the fight stays in weapon range.
+        wantX = nx; wantZ = nz; hasWant = true;
+      } else {
+        // Orbit the target and keep the camera angle useful.
+        wantX = -nz * autoStrafeDir; wantZ = nx * autoStrafeDir; hasWant = true;
+      }
+    }
+
+    if (!hasWant) {
+      const back = Math.hypot(playerPos.x, playerPos.z);
+      if (back > 60) { wantX = -playerPos.x; wantZ = -playerPos.z; }
+    }
+
+    if (hasWant) {
+      const moved = autoMoveToward(wantX, wantZ, 4.8 * dtScale);
+      autoMoving = moved;
+      if (moved) walkPhase += dtScale * 0.24;
+    }
+
+    // Pick the most urgent target, aim, and fire when aligned.
+    const target = (boss && !boss.isDead && (!nearest || nearestD > 110)) ? boss : nearest;
+    if (target) {
+      const targetAngle = Math.atan2(target.x - playerPos.x, target.z - playerPos.z) * 180 / Math.PI;
+      const diff = autoAngleDelta(targetAngle, playerAngle);
+      const turn = Math.max(-10 * dtScale, Math.min(10 * dtScale, diff));
+      playerAngle += turn;
+      cameraAngle = playerAngle + 180;
+
+      const w = getWeapon();
+      const dist = Math.hypot(target.x - playerPos.x, target.z - playerPos.z);
+      const aimError = Math.abs(autoAngleDelta(targetAngle, playerAngle));
+      const aligned = aimError < 9;
+      const inRange = dist <= (w.range || 250) * 0.92;
+      const clear = w.projectile !== 'beam' || canSeeTargetSniper(playerPos.x, playerPos.z, target.x, target.z);
+      const rocketSafe = !(w.projectile === 'rocket' && dist < 90);
+      if (aligned && inRange && clear && rocketSafe) tryFire(now);
+    }
   }
 
   // ---------------- World lifecycle ----------------
@@ -1735,7 +1935,7 @@
     gameMode = nextMode || 'campaign';
     level = nextLevel || 1;
     currentWave = 1;
-    maxWave = (gameMode === 'campaign') ? 10 : Infinity;
+    maxWave = (gameMode === 'campaign' || gameMode === 'autoSurvival') ? 10 : Infinity;
     playerHealth = MAX_HEALTH;
     score = 0;
     kills = 0;
@@ -1783,6 +1983,7 @@
     }
 
     syncMobileLabels();
+    if (gameMode === 'autoSurvival') setAutoMode(true);
   }
 
   function start(levelArg, modeArg) {
@@ -1904,8 +2105,10 @@
     const viewBtn = $('btn-view');
     const cheatBtn = $('btn-cheat');
     const pauseBtn = $('btn-pause');
+    const autoBtn = $('btn-auto');
     if (viewBtn) viewBtn.textContent = followCamera ? 'View: 1st' : 'View: 3rd';
     if (cheatBtn) cheatBtn.textContent = cheatMode ? 'Cheat: ON' : 'Cheat: OFF';
+    if (autoBtn) autoBtn.textContent = 'Auto: ' + (autoMode ? 'ON' : 'OFF');
     if (pauseBtn) pauseBtn.textContent = state === GameState.PAUSED ? 'Resume' : 'Pause';
   }
 
@@ -1941,6 +2144,7 @@
       if (state !== GameState.PLAYING) return;
       if (k === 'c') toggleCheat();
       if (k === 'v') toggleView();
+      if (k === 'o') { toggleAutoMode(); return; }
       if (k === 'q') cycleWeapon(-1);
       if (k === 'e') cycleWeapon(1);
       if (k >= '1' && k <= '8') {
@@ -2033,6 +2237,10 @@
 
     const viewBtn = $('btn-view');
     if (viewBtn) viewBtn.addEventListener('touchstart', function (e) { e.preventDefault(); toggleView(); }, { passive: false });
+    const autoBtn = $('auto-btn');
+    if (autoBtn) autoBtn.addEventListener('click', function (e) { e.preventDefault(); toggleAutoMode(); });
+    const mobAutoBtn = $('btn-auto');
+    if (mobAutoBtn) mobAutoBtn.addEventListener('touchstart', function (e) { e.preventDefault(); toggleAutoMode(); }, { passive: false });
     const cheatBtn = $('btn-cheat');
     if (cheatBtn) cheatBtn.addEventListener('touchstart', function (e) { e.preventDefault(); toggleCheat(); }, { passive: false });
     const pauseBtn = $('btn-pause');
@@ -2099,40 +2307,44 @@
       const rad = deg2rad(playerAngle);
 
       let moveAxis = 0;
-      if (keys['w']) moveAxis += 1;
-      if (keys['s']) moveAxis -= 1;
-      if (Math.abs(joyForward) > 0.1) moveAxis += joyForward;
-      moveAxis = Math.max(-1, Math.min(1, moveAxis));
-      if (moveAxis !== 0) {
-        movePlayer(step * moveAxis * Math.sin(rad), step * moveAxis * Math.cos(rad));
+      if (autoMode) {
+        updateAutoPilot(now, dtScale);
+      } else {
+        if (keys['w']) moveAxis += 1;
+        if (keys['s']) moveAxis -= 1;
+        if (Math.abs(joyForward) > 0.1) moveAxis += joyForward;
+        moveAxis = Math.max(-1, Math.min(1, moveAxis));
+        if (moveAxis !== 0) {
+          movePlayer(step * moveAxis * Math.sin(rad), step * moveAxis * Math.cos(rad));
+        }
+
+        let turnAxis = 0;
+        if (keys['a']) turnAxis += 1;
+        if (keys['d']) turnAxis -= 1;
+        if (Math.abs(joyTurn) > 0.1) turnAxis -= joyTurn;
+        turnAxis = Math.max(-1, Math.min(1, turnAxis));
+        if (turnAxis !== 0) {
+          const turnDelta = (1.8 + sensitivity * 0.14) * turnAxis * dtScale;
+          playerAngle += turnDelta;
+          cameraAngle += turnDelta;
+        }
+
+        if (keys['arrowleft']) cameraAngle -= 2.5 * dtScale;
+        if (keys['arrowright']) cameraAngle += 2.5 * dtScale;
+        if (keys['arrowup']) cameraHeight = Math.min(cameraHeight + 5 * dtScale, 800);
+        if (keys['arrowdown']) cameraHeight = Math.max(cameraHeight - 5 * dtScale, 50);
       }
 
-      let turnAxis = 0;
-      if (keys['a']) turnAxis += 1;
-      if (keys['d']) turnAxis -= 1;
-      if (Math.abs(joyTurn) > 0.1) turnAxis -= joyTurn;
-      turnAxis = Math.max(-1, Math.min(1, turnAxis));
-      if (turnAxis !== 0) {
-        const turnDelta = (1.8 + sensitivity * 0.14) * turnAxis * dtScale;
-        playerAngle += turnDelta;
-        cameraAngle += turnDelta;
-      }
-
-      if (keys['arrowleft']) cameraAngle -= 2.5 * dtScale;
-      if (keys['arrowright']) cameraAngle += 2.5 * dtScale;
-      if (keys['arrowup']) cameraHeight = Math.min(cameraHeight + 5 * dtScale, 800);
-      if (keys['arrowdown']) cameraHeight = Math.max(cameraHeight - 5 * dtScale, 50);
-
-      const moving = moveAxis !== 0;
-      if (moving) walkPhase += dtScale * 0.22;
+      const moving = autoMoving || (!autoMode && moveAxis !== 0);
+      if (moving && !autoMode) walkPhase += dtScale * 0.22;
       const legSwing = moving ? Math.sin(walkPhase) * 0.55 : 0;
       playerParts.legPivots.forEach(function (p, i) {
         p.rotation.x = legSwing * (i === 0 ? 1 : -1);
       });
 
-      if (mouseDown || touchFiring || keys[' '] || burstRemaining > 0) tryFire(now);
+      if (!autoMode && (mouseDown || touchFiring || keys[' '] || burstRemaining > 0)) tryFire(now);
 
-      if (cheatMode) {
+      if (!autoMode && cheatMode) {
         let closest = null;
         let minD = Infinity;
         for (let i = 0; i < enemies.length; i++) {
@@ -2408,6 +2620,9 @@
     setQuality: setQuality,
     setTouchControls: setTouchControls,
     setWeapon: setWeapon,
+    setAutoMode: setAutoMode,
+    toggleAutoMode: toggleAutoMode,
+    isAutoMode: function () { return autoMode; },
     applyPlayerSkin: applyPlayerSkin,
     applyWeaponSkin: applyWeaponSkin,
     applyCrosshair: applyCrosshair,
@@ -2420,6 +2635,16 @@
     debug: {
       fire: function () { tryFire(performance.now()); },
       hold: function (on) { mouseDown = !!on; },
+      setAuto: function (on) { setAutoMode(!!on); },
+      setAngle: function (deg) { playerAngle = Number(deg) || 0; cameraAngle = playerAngle + 180; },
+      enemyStatus: function () {
+        return enemies.map(function (e) {
+          return {
+            type: e.type, boss: !!e.isBoss, health: Math.round(e.health * 10) / 10,
+            maxHealth: e.maxHealth, x: Math.round(e.x), z: Math.round(e.z)
+          };
+        });
+      },
       spawnEnemy: function (type, distance) {
         const e = new Enemy(type || 'normal');
         const rad = deg2rad(playerAngle);
@@ -2455,6 +2680,7 @@
           enemyProjectiles: enemyProjectiles.length, effects: effects.length,
           level: level, wave: currentWave, kills: kills, health: playerHealth,
           boss: bossAlive ? bossAlive.cfg.name : null,
+          auto: autoMode, autoMoving: autoMoving,
           position: { x: Math.round(playerPos.x), z: Math.round(playerPos.z) }
         };
       }

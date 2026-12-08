@@ -47,6 +47,16 @@
     #weapon-value { color: #ffd166; font-weight: bold; }
     #shield-status { margin-top: 6px; color: #c77dff; font-weight: bold; font-size: 13px; min-height: 16px; }
     #mode-status { margin-top: 4px; color: #7ddfff; font-weight: bold; font-size: 13px; min-height: 16px; }
+    #auto-btn {
+      margin-top: 8px; pointer-events: auto; cursor: pointer;
+      padding: 7px 14px; border-radius: 6px; border: 1.5px solid #00e6a8;
+      background: rgba(0, 30, 25, .78); color: #00ffaa; font-weight: bold;
+      letter-spacing: 1px; font-size: 12px; text-shadow: none;
+    }
+    #auto-btn.active {
+      background: #00ffaa; color: #002b22;
+      box-shadow: 0 0 16px rgba(0, 255, 170, .75);
+    }
     #cheat-indicator {
       position: fixed; bottom: 64px; right: 16px;
       color: #ff4d4d; font-weight: bold; font-size: 14px;
@@ -299,6 +309,7 @@
     </div>
     <div id="shield-status"></div>
     <div id="mode-status"></div>
+    <button id="auto-btn" title="Auto survival (O)">AUTO: OFF</button>
     <div id="cheat-indicator">CHEAT MODE</div>
   </div>
 
@@ -313,7 +324,7 @@
 
   <div id="controls-help">
     <b>W/S</b> move &nbsp;|&nbsp; <b>A/D</b> turn &nbsp;|&nbsp; <b>Mouse / Space</b> fire &nbsp;|&nbsp;
-    <b>1-8</b> weapons &nbsp;|&nbsp; <b>V</b> view &nbsp;|&nbsp; <b>ESC</b> menu &nbsp;|&nbsp; <b>P</b> pause
+    <b>1-8</b> weapons &nbsp;|&nbsp; <b>O</b> auto &nbsp;|&nbsp; <b>V</b> view &nbsp;|&nbsp; <b>ESC</b> menu &nbsp;|&nbsp; <b>P</b> pause
     <br><b>C</b> cheat &nbsp;|&nbsp; <b>R</b> retry after death
   </div>
 
@@ -322,6 +333,7 @@
     <div id="joystick-zone"><div id="joystick-knob"></div></div>
     <div id="mobile-top-actions">
       <button id="btn-view" class="mob-pill-btn">View: 3rd</button>
+      <button id="btn-auto" class="mob-pill-btn">Auto: OFF</button>
       <button id="btn-cheat" class="mob-pill-btn">Cheat: OFF</button>
       <button id="btn-pause" class="mob-pill-btn">Pause</button>
       <button id="btn-menu" class="mob-pill-btn">Menu</button>
@@ -334,7 +346,7 @@
     <div class="panel-inner">
       <h1>ZOMBIE SURVIVAL 3D</h1>
       <p>Survive the zombie hordes. Enhanced edition.</p>
-      <p id="build-badge" style="font-size:12px;opacity:.65;letter-spacing:1px;margin-top:-6px">BUILD 2026-12-08 · FIXED</p>
+      <p id="build-badge" style="font-size:12px;opacity:.65;letter-spacing:1px;margin-top:-6px">BUILD 2026-12-08 · AUTO-DAMAGE V2</p>
       <button class="menu-btn" onclick="startGame()">▶ PLAY</button>
       <button class="menu-btn" onclick="showLevelSelect()">LEVELS</button>
       <button class="menu-btn" onclick="showModes()">MODES</button>
@@ -426,10 +438,10 @@
 
   <!-- Scripts -->
   <script src="js/three.min.js?v=20261208"></script>
-  <script src="js/phase0_foundations.js?v=20261208"></script>
-  <script src="js/phase1_menus_save.js?v=20261208"></script>
-  <script src="js/phase2_enemies_bosses.js?v=20261208"></script>
-  <script src="js/phase3_levels_weapons_modes.js?v=20261208"></script>
-  <script src="js/phase4_polish.js?v=20261208"></script>
+  <script src="js/phase0_foundations.js?v=20261208e"></script>
+  <script src="js/phase1_menus_save.js?v=20261208e"></script>
+  <script src="js/phase2_enemies_bosses.js?v=20261208e"></script>
+  <script src="js/phase3_levels_weapons_modes.js?v=20261208e"></script>
+  <script src="js/phase4_polish.js?v=20261208e"></script>
 </body>
 </html>

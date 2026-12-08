@@ -42,7 +42,7 @@
     const container = document.getElementById('mode-options');
     if (!container) return;
     const modes = (window.ZS_MODES && window.ZS_MODES.modes) || {};
-    const order = ['campaign', 'endless', 'timeAttack', 'lastStand', 'bossRush', 'dailyChallenge'];
+    const order = ['campaign', 'endless', 'timeAttack', 'lastStand', 'bossRush', 'dailyChallenge', 'autoSurvival'];
     container.innerHTML = order.filter(function (key) { return modes[key]; }).map(function (key) {
       const mode = modes[key];
       return '<div class="mode-card" data-mode="' + key + '">' +
